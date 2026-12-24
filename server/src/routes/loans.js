@@ -22,7 +22,7 @@ loanRoutes.get('/export', manager, validate({ query: loanExportQuery }), async (
   res.set('Cache-Control', 'no-store').attachment(`loans-${req.valid.query.view ?? 'all'}.csv`).send(csv);
 });
 
-loanRoutes.post('/', member,validate({ body: createLoanBody }), async (req, res) => {
+loanRoutes.post('/', member, validate({ body: createLoanBody }), async (req, res) => {
   const loan = await loans.requestLoan(req.user, req.valid.body);
   const summary = `${req.user.name} ${loan.status === 'requested' ? 'asked for' : 'joined the waitlist for'} ${what(loan)}`;
   await record({ action: 'loan.requested', by: req.user._id, summary });

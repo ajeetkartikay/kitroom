@@ -36,4 +36,20 @@ describe('live updates', () => {
     await expect.poll(() => ashaScreen.text).toContain('Approved: 2 × Volleyball');
     expect(rohanScreen.text).not.toContain('Volleyball');
   });
+
+  it('tells a member that their place in line was closed, and nobody else', async () => {
+    const [manager, owner, asha, rohan] = [await signUp('manager'), await signUp(), await signUp(), await signUp()];
+    const item = await addItem({ name: 'Volleyball', total: 3 });
+    const { body: loan } = await ask(owner, item, { qty: 3 });
+    await manager.post(`/api/loans/${loan.id}/issue`).expect(200);
+    await ask(asha, item, { qty: 3, waitlist: true }).expect(201);
+    await ask(rohan, item, { qty: 1, waitlist: true }).expect(201);
+    const [ashaScreen, rohanScreen] = [await listen(asha), await listen(rohan)];
+
+    await manager.post(`/api/loans/${loan.id}/return`).send({ damaged: 1 }).expect(200);
+    await expect.poll(() => ashaScreen.text)
+      .toContain('Your place in line for 3 × Volleyball was closed: the club now owns only 2');
+    await expect.poll(() => rohanScreen.text).toContain('Your turn: 1 × Volleyball');
+    expect(rohanScreen.text).not.toContain('was closed');
+  });
 });

@@ -1,3 +1,4 @@
+import { Equipment } from '../models/Equipment.js';
 import { Loan } from '../models/Loan.js';
 import { AppError } from '../utils/errors.js';
 import { record } from './activityService.js';
@@ -10,6 +11,7 @@ import { moveLoan, putBackStock, takeStock, wasNotMoved } from './loanMoves.js';
  *
  *   waiting -> held -> issued     (collected in time)
  *                  \-> expired    (not collected: the units go to the next person)
+ *   waiting -> rejected           (the club no longer owns that many units)
  */
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -33,10 +35,37 @@ export async function queuePosition(loan) {
 }
 
 /**
+ * Closes waiting loans that ask for more units than the club now owns. They could never be
+ * served, and would block everyone behind them.
+ */
+async function closeImpossible(equipment) {
+  // The loans are read before the total. The other way round, someone who joins just after the
+  // total was raised could be closed because of the old total.
+  const waiting = await Loan.find({ equipment, status: 'waiting' }).sort(QUEUE_ORDER);
+  if (!waiting.length) return;
+  const item = await Equipment.findById(equipment);
+  if (!item) return;
+  const reason = `the club now owns only ${item.total}`;
+
+  for (const { _id, qty } of waiting.filter((loan) => loan.qty > item.total)) {
+    try {
+      const note = `Closed automatically: ${qty} were requested, but ${reason}`;
+      const loan = await moveLoan({ _id }, 'waiting', 'rejected', { note });
+      await record({ action: 'loan.rejected', summary: `${what(loan)} for ${loan.borrower?.name} closed on the waitlist: ${reason}` });
+      announce({ to: String(loan.borrower?._id), message: `Your place in line for ${what(loan)} was closed: ${reason}` });
+    } catch (err) {
+      if (!isWrongStatus(err)) throw err; // closed or cancelled a moment ago: nothing to do
+    }
+  }
+}
+
+/**
  * Gives returned units to the people in line, first come first served. Called whenever units
- * may have become free. It is safe to call at any time, and by several requests at once.
+ * may have become free or the total has changed. It is safe to call at any time, and by several
+ * requests at once.
  */
 export async function serveQueue(equipment) {
+  await closeImpossible(equipment);
   for (;;) {
     const first = await Loan.findOne({ equipment, status: 'waiting' }).sort(QUEUE_ORDER);
     // If there are too few units for the first person, nobody behind them may overtake.

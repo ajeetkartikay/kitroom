@@ -120,6 +120,7 @@ stateDiagram-v2
   requested --> issued: manager issues, stock goes down
   [*] --> waiting: nothing on the shelf
   waiting --> held: first in line, stock put aside
+  waiting --> rejected: club no longer owns enough
   held --> issued: collected
   held --> expired: not collected in time
   requested --> rejected: manager
@@ -136,6 +137,7 @@ stateDiagram-v2
 - **Contact details are shared narrowly.** Managers see a borrower's phone and address. A member sees only the phone of the manager who handled their loan. Tests check this.
 - **Nobody can make themselves a manager.** The sign-up form creates an application, not a role. Otherwise any student could approve their own requests. The first manager is made on the server with `npm run make-manager`.
 - **The waitlist is a loan status, not a second list.** Someone in line has a loan with the status `waiting`. This reuses the history, the permissions and the "one open loan per item" index. When units return, `serveQueue` takes the stock first and then moves the loan, so two requests can never give one unit to two people.
+- **Nobody waits for units the club no longer owns.** If damage or an edit lowers the total below what someone in line asked for, their loan is closed as `rejected`, with the reason in its history. They are told, and the next person is served. If the units are only out on loan, they keep their place and nobody overtakes them.
 - **Uncollected holds end on the server.** A check runs every minute, whether or not anyone has the site open. It also restarts a queue that got stuck, for example after a crash.
 - **Live updates use Server-Sent Events, not WebSockets.** Updates only go from server to browser. The event says only that something changed; each browser then asks the normal API, so permission checks still decide what it sees.
 - **Movement uses the browser, not an animation library.** `lib/motion.js` has three small helpers: View Transitions for the picture that grows into a form, FLIP for lists that glide, and a tour of the sports on the sign-in page. Browsers without View Transitions simply show the new state.
@@ -195,7 +197,7 @@ Every error has the same shape:
 
 ## Testing
 
-There are 70 server tests, which run against a real temporary MongoDB, and 34 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
+There are 79 server tests, which run against a real temporary MongoDB, and 34 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
 
 The first version of the concurrency test had a flaw: it still passed after the stock protection was removed on purpose, because the HTTP test client sent requests one after another. The tests now call the services at the same instant. Each protection (atomic stock update, status filter, putting stock back, unique index, and putting stock back in the waitlist) was then removed in turn to confirm that a test fails without it.
 

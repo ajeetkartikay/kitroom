@@ -30,7 +30,8 @@ const VERBS = {
   requested: 'Requested', waiting: 'Joined the waitlist', held: 'Put aside', issued: 'Issued',
   returned: 'Returned', rejected: 'Rejected', cancelled: 'Cancelled', expired: 'Hold ran out',
 };
-const BY_SYSTEM = ['held', 'expired'];
+// The server leaves `by` out when it acted by itself. A removed account is `null` instead.
+const isBySystem = (h) => ['held', 'expired'].includes(h.status) || h.by === undefined;
 
 export function LoanHistory({ loan }) {
   return (
@@ -40,7 +41,7 @@ export function LoanHistory({ loan }) {
         {loan.history.map((h) => (
           <li key={h.at}>
             <strong>{VERBS[h.status]}</strong>
-            {!BY_SYSTEM.includes(h.status) && ` by ${h.by?.name ?? 'a removed account'}`}, {dateTime(h.at)}
+            {!isBySystem(h) && ` by ${h.by?.name ?? 'a removed account'}`}, {dateTime(h.at)}
             {h.note && <span className="muted"> – {h.note}</span>}
           </li>
         ))}

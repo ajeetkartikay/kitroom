@@ -88,7 +88,7 @@ export const loanQuery = z.object({
 
 export const loanExportQuery = loanQuery.pick({ view: true });
 
-export const activityQuery =z.object({
+export const activityQuery = z.object({
   group: z.enum(['loan', 'equipment', 'people']).optional(),
   search: z.string().trim().max(80).default(''),
   from: z.coerce.date().optional(),

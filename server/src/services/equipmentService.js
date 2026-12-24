@@ -44,7 +44,8 @@ export async function updateEquipment(id, { total, ...fields }) {
   if (!updated) {
     throw conflict('STOCK_IN_USE', 'Total cannot go below the number of units currently on loan');
   }
-  if (updated.total > item.total) await serveQueue(id); // new units go to the people in line first
+  // New units go to the people in line first. With fewer units, some may have to leave the line.
+  if (updated.total !== item.total) await serveQueue(id);
   return { item: updated, changes: diff(item, updated, ['name', 'category', 'location', 'total', 'maxPerLoan', 'maxDays']) };
 }
 
