@@ -2,13 +2,15 @@
 
 [![CI](https://github.com/ajeetkartikay/kitroom/actions/workflows/ci.yml/badge.svg)](https://github.com/ajeetkartikay/kitroom/actions/workflows/ci.yml)
 
+**[Open the live demo](https://kitroom-y7fa.onrender.com)** and use the two demo buttons on the sign-in page. If nobody has used it for a while, the first load takes about a minute, because the free server goes to sleep.
+
 KitRoom is a MERN app for lending out sports equipment at a college club. Members see what is on the shelf and request it. Managers issue it, take it back, and see what is late.
 
 I lead SportTec, the sports club at IIIT Kottayam. A shared equipment room has to answer three questions at any moment: what is on the shelf, who has the rest, and when is it due back? KitRoom answers them, and makes sure the same bat is never promised to two people.
 
 ![The manager's desk](docs/screenshots/desk.png)
 
-## Try it in two commands
+## Run it yourself in two commands
 
 You need Node.js 22.12 or newer. You do not need to install MongoDB or set anything up.
 
@@ -24,7 +26,7 @@ Open http://localhost:5173 and use the two demo buttons on the sign-in page. The
 | Manager | manager@kitroom.test | demo1234 |
 | Member | asha@kitroom.test | demo1234 |
 
-**See it live:** put two windows side by side, one of them private. Sign in as the manager in one and as the member in the other. Request a volleyball as the member, and watch it appear on the manager's desk by itself. Issue it, and the member is told at once.
+**See the live updates**, here or in the online demo: put two windows side by side, one of them private. Sign in as the manager in one and as the member in the other. Request a volleyball as the member, and watch it appear on the manager's desk by itself. Issue it, and the member is told at once.
 
 ## Features
 
@@ -160,7 +162,7 @@ New accounts are always members. To make someone a manager: `npm run make-manage
 
 ### Put a demo online
 
-`render.yaml` describes a free demo on [Render](https://render.com). Choose **New > Blueprint**, pick this repository, and paste the address of a MongoDB Atlas cluster when asked for `MONGODB_URI`.
+The [live demo](https://kitroom-y7fa.onrender.com) runs on [Render](https://render.com) with MongoDB Atlas, set up by `render.yaml`. To make your own, choose **New > Blueprint**, pick this repository, and paste the address of a MongoDB Atlas cluster when asked for `MONGODB_URI`.
 
 It runs with `DEMO_MODE=true`: the sample data is loaded again at every start, and sign-up codes appear on the screen because Render's free plan cannot send email. The demo always uses a database called `kitroom-demo`, so it cannot erase real data. For real use, leave `DEMO_MODE` out and set `SMTP_URL`.
 
