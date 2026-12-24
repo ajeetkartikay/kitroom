@@ -1,6 +1,6 @@
 /*
  * The playing area of each sport, seen from above. It is how a sport is recognised everywhere
- * in the app. The floor colours are in styles.css, under .court[data-sport].
+ * in the app. The floor colours are in styles.css, under [data-sport].
  */
 const MARKINGS = {
   Football: (

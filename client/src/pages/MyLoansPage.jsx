@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Court } from '../components/Court.jsx';
 import { Contact, LoanHistory, LoanStatus } from '../components/LoanParts.jsx';
-import { ListState, Pager } from '../components/ui.jsx';
+import { ListState, Pager, Rows } from '../components/ui.jsx';
 import { plural } from '../lib/format.js';
 import { useAction } from '../lib/useAction.js';
 
@@ -18,9 +18,9 @@ export function MyLoansPage() {
       <div className="page-head"><h1>My loans</h1></div>
       <ListState query={query} empty={<p>You have not borrowed anything yet. <Link to="/">See the equipment</Link></p>}>
         {(loans) => (
-          <ul className="rows">
+          <Rows>
             {loans.map((loan) => (
-              <li key={loan.id} className="row">
+              <li key={loan.id} data-key={loan.id} className="row">
                 <Court sport={loan.equipment.category} className="court-thumb" />
                 <div className="row-main">
                   <h2>{loan.equipment.name}</h2>
@@ -42,7 +42,7 @@ export function MyLoansPage() {
                 </div>
               </li>
             ))}
-          </ul>
+          </Rows>
         )}
       </ListState>
       <Pager data={query.data} onPage={setPage} />

@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { EASE } from '../lib/body.js';
 import { SCENES } from '../lib/scenes.js';
+import { lessMotion } from '../lib/motion.js';
 import { Court } from './Court.jsx';
 
 /** A sport being played on its own court. The movement of each scene is data, in lib/scenes.js. */
-export function Scene({ sport, paused = false, offset = 0 }) {
+export function Scene({ sport, paused = false, offset = 0, morphs = false, leaving = false }) {
   const ref = useRef(null);
   const { seconds, players, ball, prop } = SCENES[sport];
 
@@ -13,7 +15,7 @@ export function Scene({ sport, paused = false, offset = 0 }) {
   // Only move when it can be seen, is not paused, and the person has not asked for less motion.
   useEffect(() => {
     const svg = ref.current;
-    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (paused || lessMotion()) {
       svg.pauseAnimations();
       return undefined;
     }
@@ -24,7 +26,7 @@ export function Scene({ sport, paused = false, offset = 0 }) {
   }, [paused]);
 
   return (
-    <div className="scene" data-sport={sport} aria-hidden="true">
+    <div className={leaving ? 'scene scene-leaving' : 'scene'} data-sport={sport} aria-hidden="true" style={morphs ? { viewTransitionName: 'scene' } : undefined}>
       <Court sport={sport} className="scene-floor" />
       <svg ref={ref} viewBox="0 0 320 160" preserveAspectRatio="xMidYMax slice">
         {PROPS[prop]}
@@ -35,7 +37,25 @@ export function Scene({ sport, paused = false, offset = 0 }) {
   );
 }
 
-const EASE = '0.45 0 0.55 1';
+/** One sport that melts into the next whenever `sport` changes. */
+export function ChangingScene({ sport, paused }) {
+  const [scenes, setScenes] = useState([{ id: 0, sport }]);
+  const current = scenes.at(-1);
+  if (current.sport !== sport) setScenes([current, { id: current.id + 1, sport }]);
+
+  // The old scene stays underneath until the new one has fully arrived.
+  useEffect(() => {
+    if (scenes.length < 2) return undefined;
+    const timer = setTimeout(() => setScenes((all) => all.slice(-1)), 1000);
+    return () => clearTimeout(timer);
+  }, [scenes]);
+
+  return (
+    <div className="stage">
+      {scenes.map(({ id, sport: name }) => <Scene key={id} sport={name} paused={paused} leaving={id !== scenes.at(-1).id} />)}
+    </div>
+  );
+}
 
 /** One repeating SVG animation. `frames` is a list of [time, value]. */
 function Animate({ type, attribute, frames, seconds, delay = 0, smooth = true }) {
@@ -99,17 +119,26 @@ function Player({ shirt, flip = false, holds, poses, seconds, delay }) {
   );
 }
 
+/** The angle of a shuttle at each point of its path. It flies cork first, feathers behind. */
+const headings = (path) => path.map(([t, x, y], i) => {
+  const [, x2, y2] = path[i + 1] ?? path[1];
+  return [t, Math.round((Math.atan2(y2 - y, x2 - x) * 180) / Math.PI - 90)];
+}).map(([t, angle]) => [t, angle < -180 ? angle + 360 : angle]);
+
 function Ball({ size, color, path, shuttle, seconds }) {
   const last = path.at(-1);
-  const frames = [...(path[0][0] > 0 ? [[0, ...path[0].slice(1)]] : []), ...path, ...(last[0] < 1 ? [[1, ...last.slice(1)]] : [])];
-  // Out of sight before it is thrown and after it is gone.
-  const hidden = path[0][0] > 0 || last[0] < 1;
-  const visible = [[0, path[0][0] > 0 ? 0 : 1], [path[0][0] || 0.001, 1], [Math.min(last[0], 0.98), 1], [1, 0]];
+  const gone = last[0] < 1; // it left the picture before the scene starts again
+  const frames = gone ? [...path, [1, ...last.slice(1)]] : path;
   return (
     <g>
       <Animate type="translate" frames={frames.map(([t, x, y]) => [t, `${x} ${y}`])} seconds={seconds} smooth={false} />
-      {hidden && <Animate attribute="opacity" frames={visible} seconds={seconds} smooth={false} />}
-      {shuttle && <path d="M-6 -9L0 0L6 -9Z" fill="#fff" opacity="0.8" />}
+      {gone && <Animate attribute="opacity" frames={[[0, 1], [last[0] - 0.04, 1], [last[0], 0], [1, 0]]} seconds={seconds} smooth={false} />}
+      {shuttle && (
+        <g>
+          <Animate type="rotate" frames={headings(path)} seconds={seconds} smooth={false} />
+          <path d="M-5.5 -10L0 0L5.5 -10Z" fill="#fff" opacity="0.8" />
+        </g>
+      )}
       <circle r={size} fill={color} stroke="#10241d" strokeWidth="1" />
     </g>
   );
@@ -121,7 +150,7 @@ const HELD = {
   paddle: <circle cy="5" r="6" fill="#d8392b" stroke="#10241d" />,
   barbell: (
     // A barbell seen from the side is just its end plate.
-    <g><circle r="9.5" fill="#d8392b" stroke="#fff" strokeWidth="1.5" /><circle r="3" fill="#fff" /></g>
+    <g transform="translate(0 4)"><circle r="9.5" fill="#d8392b" stroke="#fff" strokeWidth="1.5" /><circle r="3" fill="#fff" /></g>
   ),
 };
 
@@ -129,7 +158,7 @@ const NET = <pattern id="mesh" width="6" height="6" patternUnits="userSpaceOnUse
 
 const PROPS = {
   goal: <g className="prop">{NET}<path d="M272 140V66H308L316 140" /><rect x="272" y="66" width="42" height="74" fill="url(#mesh)" stroke="none" /></g>,
-  wickets: <g className="prop thick"><path d="M282 140V104M288 140V104M294 140V104M281 103H295" /></g>,
+  wickets: <g className="prop thick"><path d="M293 140V104M299 140V104M305 140V104M292 103H306" /></g>,
   net: <g className="prop">{NET}<path d="M160 140V84" className="thick" /><rect x="157" y="84" width="6" height="28" fill="#fff" stroke="none" /></g>,
   highNet: <g className="prop"><path d="M160 140V56" className="thick" /><rect x="157" y="56" width="6" height="34" fill="#fff" stroke="none" /></g>,
   table: (

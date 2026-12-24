@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
 import { api } from '../api/client.js';
-import { ListState, Pager } from '../components/ui.jsx';
+import { ListState, Pager, Rows } from '../components/ui.jsx';
 import { addDays, dateTime } from '../lib/format.js';
 
 const FIELD_NAMES = { name: 'Name', category: 'Sport', location: 'Place', total: 'Units owned', maxPerLoan: 'Max per loan', maxDays: 'Max days' };
@@ -39,9 +39,9 @@ export function ActivityPage() {
       </div>
       <ListState query={query} empty={<p>Nothing matches these filters.</p>}>
         {(items) => (
-          <ol className="rows">
+          <Rows as="ol">
             {items.map((a) => (
-              <li key={a.id} className="log">
+              <li key={a.id} data-key={a.id} className="log">
                 <time dateTime={a.at} className="muted">{dateTime(a.at)}</time>
                 <p>{a.summary}</p>
                 <span className="muted">{a.by?.name ?? 'Automatic'}</span>
@@ -52,7 +52,7 @@ export function ActivityPage() {
                 )}
               </li>
             ))}
-          </ol>
+          </Rows>
         )}
       </ListState>
       <Pager data={query.data} onPage={(page) => setFilters({ ...filters, page })} />

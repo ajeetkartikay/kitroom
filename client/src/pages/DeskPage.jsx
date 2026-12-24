@@ -4,7 +4,7 @@ import { api } from '../api/client.js';
 import { Court } from '../components/Court.jsx';
 import { DueBoard } from '../components/DueBoard.jsx';
 import { Contact, LoanHistory, LoanStatus } from '../components/LoanParts.jsx';
-import { Dialog, Field, FormError, ListState, Pager } from '../components/ui.jsx';
+import { Count, Dialog, Field, FormError, ListState, Pager, Rows, Stepper } from '../components/ui.jsx';
 import { plural } from '../lib/format.js';
 import { useAction } from '../lib/useAction.js';
 
@@ -31,13 +31,13 @@ export function DeskPage() {
   return (
     <>
       <div className="page-head"><h1>Desk</h1></div>
-      {s && <Figures stats={s} onView={(id) => setView({ view: id, page: 1 })} />}
+      {s && <StockBar units={s.units} />}
       {out.data?.items.length > 0 && (
         <DueBoard loans={out.data.items} onPick={(loan) => setClosing({ loan, action: 'return' })} />
       )}
       <div className="desk">
         <section aria-label="Loans">
-          <div className="views">
+          <div className="views" style={{ '--at': VIEWS.findIndex((v) => v.id === view) }}>
             {VIEWS.map((v) => (
               <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView({ view: v.id, page: 1 })}>
                 {v.label}
@@ -47,9 +47,9 @@ export function DeskPage() {
           </div>
           <ListState query={loans} empty={<p>{VIEWS.find((v) => v.id === view).empty}</p>}>
             {(items) => (
-              <ul className="rows">
+              <Rows>
                 {items.map((loan) => (
-                  <li key={loan.id} className="row">
+                  <li key={loan.id} data-key={loan.id} className="row">
                     <Court sport={loan.equipment.category} className="court-thumb" />
                     <div className="row-main">
                       <h2>{loan.qty} × {loan.equipment.name}</h2>
@@ -66,7 +66,7 @@ export function DeskPage() {
                         <button type="button" className="btn" onClick={() => setClosing({ loan, action: 'reject' })}>Reject</button>
                       )}
                       {['requested', 'held'].includes(loan.status) && (
-                        <button type="button" className="btn btn-primary" disabled={issue.isPending} onClick={() => issue.mutate(loan.id)}>Issue</button>
+                        <button type="button" className="btn btn-primary" disabled={issue.isPending} aria-busy={issue.isPending && issue.variables === loan.id} onClick={() => issue.mutate(loan.id)}>Issue</button>
                       )}
                       {loan.status === 'issued' && (
                         <button type="button" className="btn btn-primary" onClick={() => setClosing({ loan, action: 'return' })}>Take back</button>
@@ -74,12 +74,12 @@ export function DeskPage() {
                     </div>
                   </li>
                 ))}
-              </ul>
+              </Rows>
             )}
           </ListState>
           <Pager data={loans.data} onPage={(p) => setView({ view, page: p })} />
         </section>
-        <aside>
+        <aside className="panel">
           <h2>Most borrowed</h2>
           {s?.topItems.length ? <TopItems items={s.topItems} /> : <p className="muted">Shown after the first loan.</p>}
         </aside>
@@ -89,20 +89,20 @@ export function DeskPage() {
   );
 }
 
-/** Where every unit is right now, and what needs an answer. The last three open their list. */
-function Figures({ stats: { units, requested, overdue, waitlist }, onView }) {
+/** Every unit the club owns, as one bar that shifts as equipment goes out and comes back. */
+function StockBar({ units }) {
+  const parts = [['shelf', 'on the shelf', units.available], ['out', 'out on loan', units.out], ['held', 'held for collection', units.held]];
   return (
-    <dl className="figures">
-      <div><dt>On the shelf</dt><dd>{units.available}<small> of {units.total}</small></dd></div>
-      <div><dt>Out on loan</dt><dd>{units.out}</dd></div>
-      <div><dt>Held for collection</dt><dd>{units.held}</dd></div>
-      {[['requested', 'Requests to answer', requested], ['waitlist', 'On the waitlist', waitlist], ['overdue', 'Overdue loans', overdue]].map(([id, label, value]) => (
-        <div key={id} className={id === 'overdue' && value > 0 ? 'figure-late' : undefined}>
-          <dt>{label}</dt>
-          <dd>{value}{value > 0 && <button type="button" onClick={() => onView(id)}>Show<span className="hidden"> {label.toLowerCase()}</span></button>}</dd>
-        </div>
-      ))}
-    </dl>
+    <section className="panel stock" aria-label={`Where all ${units.total} units are`}>
+      <div className="stock-bar" aria-hidden="true">
+        {parts.map(([id, , n]) => <span key={id} className={`stock-${id}`} style={{ flexGrow: n }} />)}
+      </div>
+      <ul>
+        {parts.map(([id, label, n]) => (
+          <li key={id} className={`stock-${id}`}><strong><Count value={n} /></strong> {label}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -139,9 +139,9 @@ function CloseDialog({ loan, action, onClose }) {
       <form onSubmit={submit}>
         <FormError error={close.error} />
         {isReturn && (
-          <Field
-            label={`Damaged or lost, out of ${loan.qty}`} type="number" min="0" max={loan.qty} required
-            hint="These units are removed from the inventory" value={damaged} onChange={(e) => setDamaged(e.target.value)}
+          <Stepper
+            label={`Damaged or lost, out of ${loan.qty}`} min={0} max={loan.qty}
+            hint="These units are removed from the inventory" value={damaged} onChange={setDamaged}
           />
         )}
         <Field

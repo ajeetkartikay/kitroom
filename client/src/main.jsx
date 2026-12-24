@@ -6,7 +6,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App.jsx';
 import { AuthProvider, ME_KEY } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
+import { startTheme } from './lib/theme.js';
 import './styles.css';
+
+startTheme();
 
 const queryClient = new QueryClient({
   // If any request says the session has ended, go back to the sign-in page.

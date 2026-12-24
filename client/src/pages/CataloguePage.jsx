@@ -1,10 +1,15 @@
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { EquipmentFilters } from '../components/EquipmentFilters.jsx';
-import { Scene } from '../components/Scene.jsx';
-import { Dialog, Field, FormError, ListState, Pager, Pegs } from '../components/ui.jsx';
+import { InStockSwitch, SearchBox, SportPicker } from '../components/EquipmentFilters.jsx';
+import { Icon } from '../components/Icon.jsx';
+import { ChangingScene, Scene } from '../components/Scene.jsx';
+import { Dialog, Field, FormError, ListState, Pager, Pegs, Stepper } from '../components/ui.jsx';
+import { CATEGORIES } from '../lib/categories.js';
 import { addDays, plural, weekday } from '../lib/format.js';
+import { morph, useTour } from '../lib/motion.js';
+import { showFor } from '../lib/scenes.js';
 import { useAction } from '../lib/useAction.js';
 import { useEquipmentList } from '../lib/useEquipmentList.js';
 
@@ -15,38 +20,58 @@ export function CataloguePage() {
   const { filters, setFilter, query } = useEquipmentList();
   const [selected, setSelected] = useState(null);
   const [paused, setPaused] = useState(false);
+  // The card that was opened. Its scene grows into the form, and shrinks back on closing.
+  const [origin, setOrigin] = useState(null);
+
+  const open = (item) => {
+    flushSync(() => setOrigin(item.id));
+    morph(() => setSelected(item));
+  };
+  const close = () => morph(() => setSelected(null));
+  // With no sport chosen, the banner shows them all in turn.
+  const tour = useTour(CATEGORIES, showFor, { loop: true, paused: paused || Boolean(filters.category) });
+  const sport = filters.category || tour;
 
   return (
     <>
-      <div className="page-head">
-        <h1>Equipment</h1>
-        <button type="button" className="btn btn-quiet" onClick={() => setPaused(!paused)}>
-          {paused ? 'Play animations' : 'Pause animations'}
+      <section className="banner" data-sport={sport}>
+        <div className="banner-text">
+          <h1>{filters.category || 'Equipment'}</h1>
+          <SearchBox filters={filters} setFilter={setFilter} />
+        </div>
+        <ChangingScene sport={sport} paused={paused} />
+        <button type="button" className="icon-btn" aria-label={paused ? 'Play animations' : 'Pause animations'} onClick={() => setPaused(!paused)}>
+          <Icon name={paused ? 'play' : 'pause'} />
         </button>
+      </section>
+      <div className="sport-row">
+        <SportPicker filters={filters} setFilter={setFilter} />
+        <InStockSwitch filters={filters} setFilter={setFilter} />
       </div>
-      <EquipmentFilters filters={filters} setFilter={setFilter} />
-      <ListState query={query} empty={<p>No equipment matches these filters.</p>}>
+      <ListState query={query} shape="grid" empty={<p>No equipment matches these filters.</p>}>
         {(items) => (
           <ul className="grid">
             {items.map((item, i) => (
               <li key={item.id} className="card">
-                <Scene sport={item.category} paused={paused} offset={i * 0.9} />
-                <h2>{item.name}</h2>
-                <Pegs {...item} />
-                <p>
-                  <strong>{item.available}</strong> of {item.total} on the shelf
-                  <span className="muted card-place">
-                    {[item.location, item.waiting > 0 && `${item.waiting} waiting`].filter(Boolean).join(', ')}
-                  </span>
-                </p>
-                <div className="card-foot">
-                  <span className="muted">Up to {item.maxPerLoan}, for {plural(item.maxDays, 'day')}</span>
-                  <button
-                    type="button" className={mustWait(item) ? 'btn' : 'btn btn-primary'}
-                    aria-label={`${mustWait(item) ? 'Join the waitlist for' : 'Request'} ${item.name}`} onClick={() => setSelected(item)}
-                  >
-                    {mustWait(item) ? 'Join waitlist' : 'Request'}
-                  </button>
+                <Scene sport={item.category} paused={paused} offset={i * 0.9} morphs={origin === item.id && !selected} />
+                <div className="card-body">
+                  <h2>{item.name}</h2>
+                  <p className="muted">
+                    {[item.location, `up to ${item.maxPerLoan} for ${plural(item.maxDays, 'day')}`].filter(Boolean).join(', ')}
+                  </p>
+                  <Pegs {...item} />
+                  <div className="card-foot">
+                    <p>
+                      <strong>{item.available}</strong> of {item.total} in
+                      {item.waiting > 0 && <span className="muted">, {item.waiting} waiting</span>}
+                    </p>
+                    <button
+                      type="button" className={mustWait(item) ? 'btn' : 'btn btn-primary'}
+                      aria-label={`${mustWait(item) ? 'Join the waitlist for' : 'Request'} ${item.name}`} onClick={() => open(item)}
+                    >
+                      {mustWait(item) ? 'Join waitlist' : 'Request'}
+                    </button>
+                  </div>
                 </div>
               </li>
             ))}
@@ -54,7 +79,7 @@ export function CataloguePage() {
         )}
       </ListState>
       <Pager data={query.data} onPage={(page) => setFilter({ page })} />
-      {selected && <RequestDialog paused={paused} item={selected} onClose={() => setSelected(null)} />}
+      {selected && <RequestDialog paused={paused} item={selected} onClose={close} />}
     </>
   );
 }
@@ -75,22 +100,25 @@ function RequestDialog({ item, paused, onClose }) {
     e.preventDefault();
     request.mutate({ equipment: item.id, qty: Number(form.qty), days, purpose: form.purpose, waitlist });
   };
-  const bind = (name) => ({
-    value: form[name],
-    onChange: (e) => setForm({ ...form, [name]: e.target.value }),
-    error: request.error?.fields?.[name],
-  });
-
   return (
-    <Dialog title={waitlist ? `Join the waitlist for ${item.name}` : `Request ${item.name}`} onClose={onClose}>
+    <Dialog morphs title={waitlist ? `Join the waitlist for ${item.name}` : `Request ${item.name}`} onClose={onClose}>
       <form onSubmit={submit}>
-        <Scene sport={item.category} paused={paused} />
+        <Scene sport={item.category} paused={paused} morphs />
         <FormError error={request.error} />
         <div className="field-row">
-          <Field label="How many" type="number" min="1" max={maxQty} required hint={maxQty === 1 ? 'Only 1 for each member' : `At most ${maxQty}`} {...bind('qty')} />
-          <Field label="For how many days" type="number" min="1" max={item.maxDays} required hint={`At most ${plural(item.maxDays, 'day')}`} {...bind('days')} />
+          <Stepper
+            label="How many" min={1} max={maxQty} hint={maxQty === 1 ? 'Only 1 for each member' : `At most ${maxQty}`}
+            value={form.qty} onChange={(qty) => setForm({ ...form, qty })} error={request.error?.fields?.qty}
+          />
+          <Stepper
+            label="For how many days" min={1} max={item.maxDays} hint={`At most ${plural(item.maxDays, 'day')}`}
+            value={form.days} onChange={(value) => setForm({ ...form, days: value })} error={request.error?.fields?.days}
+          />
         </div>
-        <Field label="What is it for? (optional)" maxLength="200" {...bind('purpose')} />
+        <Field
+          label="What is it for? (optional)" maxLength="200" value={form.purpose} error={request.error?.fields?.purpose}
+          onChange={(e) => setForm({ ...form, purpose: e.target.value })}
+        />
         {waitlist ? (
           <p>
             You will be number <strong>{item.waiting + 1}</strong> in line. When it is your turn, we put it aside for you and tell you here.

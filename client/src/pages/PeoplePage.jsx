@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client.js';
 import { Contact } from '../components/LoanParts.jsx';
-import { ListState } from '../components/ui.jsx';
+import { ListState, Rows } from '../components/ui.jsx';
 import { useAction } from '../lib/useAction.js';
 
 export function PeoplePage() {
@@ -15,9 +15,9 @@ export function PeoplePage() {
       <div className="page-head"><h1>People who want to be managers</h1></div>
       <ListState query={query} empty={<p>No applications to answer. New ones appear here by themselves.</p>}>
         {(people) => (
-          <ul className="rows">
+          <Rows>
             {people.map((p) => (
-              <li key={p.id} className="row row-person">
+              <li key={p.id} data-key={p.id} className="row row-person">
                 <div className="row-main">
                   <h2>{p.name}</h2>
                   <p>{p.position}, ID {p.staffId}</p>
@@ -30,7 +30,7 @@ export function PeoplePage() {
                 </div>
               </li>
             ))}
-          </ul>
+          </Rows>
         )}
       </ListState>
       <p className="note people-note">

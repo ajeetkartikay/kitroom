@@ -1,20 +1,26 @@
-import { Court } from '../components/Court.jsx';
+import { ThemeButton } from '../components/Layout.jsx';
+import { ChangingScene } from '../components/Scene.jsx';
+import { useTour } from '../lib/motion.js';
+import { showFor } from '../lib/scenes.js';
 
-/** The frame around the sign-in and registration forms. */
+const TOUR = ['Football', 'Badminton', 'Cricket', 'Basketball', 'Athletics', 'Volleyball', 'Table tennis'];
+
+/** The frame around the sign-in and registration forms. Behind it, one sport after another is played. */
 export function AuthPage({ children }) {
+  const sport = useTour(TOUR, showFor);
   return (
-    <main className="auth">
+    <main className="auth" data-sport={sport}>
       <section className="auth-side">
-        <Court sport="Football" className="court-hero">
-          {/* Eleven units on the pitch. Three go out on loan and come back. */}
-          {Array.from({ length: 11 }, (_, i) => <span key={i} className={`unit unit-${i}`} aria-hidden="true" />)}
-        </Court>
         <span className="wordmark">KitRoom</span>
         <p className="auth-lead">
           <span>See what is in.</span> <span>Borrow it.</span> <span>Bring it back.</span>
         </p>
+        <ChangingScene sport={sport} />
       </section>
-      <section className="auth-main">{children}</section>
+      <section className="auth-main">
+        <ThemeButton />
+        {children}
+      </section>
     </main>
   );
 }

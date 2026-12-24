@@ -32,7 +32,7 @@ export function LoginPage() {
         <FormError error={error} />
         <Field label="Email" type="email" autoComplete="email" {...bind('email')} />
         <Field label="Password" type="password" autoComplete="current-password" {...bind('password')} />
-        <button className="btn btn-primary btn-wide" disabled={isPending}>Sign in</button>
+        <button className="btn btn-primary btn-wide" disabled={isPending} aria-busy={isPending}>Sign in</button>
         {health?.demo && (
           <div className="demo">
             <p>Demo accounts</p>

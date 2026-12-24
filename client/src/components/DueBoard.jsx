@@ -15,16 +15,16 @@ export function DueBoard({ loans, onPick }) {
       <div className="due-days" role="group" aria-label="Days" tabIndex="0">
         <DueDay title="Late" loans={late} onPick={onPick} isLate />
         {days.map((d, i) => (
-          <DueDay key={i} title={i === 0 ? 'Today' : weekday(d.date)} loans={d.loans} onPick={onPick} />
+          <DueDay key={i} title={i === 0 ? 'Today' : weekday(d.date)} loans={d.loans} onPick={onPick} isToday={i === 0} />
         ))}
       </div>
     </section>
   );
 }
 
-function DueDay({ title, loans, onPick, isLate = false }) {
+function DueDay({ title, loans, onPick, isLate = false, isToday = false }) {
   return (
-    <div className={isLate && loans.length ? 'due-day due-late' : 'due-day'}>
+    <div className={`due-day${isLate && loans.length ? ' due-late' : ''}${isToday ? ' due-today' : ''}`}>
       <h3>{title}</h3>
       {loans.map((loan) => (
         <button

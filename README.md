@@ -56,11 +56,19 @@ Open http://localhost:5173 and use the two demo buttons on the sign-in page. The
 - A member with overdue equipment cannot request more
 - The due date is counted from handover, not from the request
 
-Every item has a small animated scene of its sport, played on a court with the real markings. The scenes are SVG drawn in code, with no image or video files. They stop when off screen, when paused, and for people who prefer less motion. Below each scene, a filled dot is one unit on the shelf and an empty dot is one that is out.
+**Made to feel quick**
+- Light and dark themes, a sidebar you can resize or collapse on a computer, and a tab bar on a phone
+- The equipment picture grows into the request form, and lists glide when something is handled
+- Numbers roll when stock changes, and the banner takes on the colours of the chosen sport
+- All movement stops for people who ask their device for less motion
+
+Every item has a small animated scene of its sport, played on a court with the real markings. The scenes are SVG drawn in code, with no image or video files. The balls follow the exact position of each hand, bat and racket, and tests check that they meet. The scenes stop when off screen, when paused, and for people who prefer less motion. Below each scene, a filled dot is one unit on the shelf and an empty dot is one that is out.
 
 | Equipment | Request |
 | --- | --- |
 | ![Equipment list](docs/screenshots/equipment.png) | ![Request form](docs/screenshots/request.png) |
+| **Dark theme** | **On a phone** |
+| ![Dark theme](docs/screenshots/dark.png) | <img src="docs/screenshots/mobile.png" width="260" alt="Phone layout"> |
 | **Joining the waitlist** | **Activity log** |
 | ![Waitlist](docs/screenshots/waitlist.png) | ![Activity](docs/screenshots/activity.png) |
 | **Inventory** | **Taking equipment back** |
@@ -70,7 +78,7 @@ Every item has a small animated scene of its sport, played on a court with the r
 
 | Part | Used |
 | --- | --- |
-| Frontend | React 19, React Router, TanStack Query, Vite, plain CSS |
+| Frontend | React 19, React Router, TanStack Query, Vite, plain CSS, View Transitions API |
 | Backend | Node.js, Express 5, Server-Sent Events (live updates), Zod (validation), Nodemailer, JSON Web Tokens, bcrypt |
 | Database | MongoDB with Mongoose |
 | Quality | Vitest, Supertest, mongodb-memory-server, ESLint, GitHub Actions |
@@ -127,6 +135,8 @@ stateDiagram-v2
 - **The waitlist is a loan status, not a second list.** Someone in line has a loan with the status `waiting`. This reuses the history, the permissions and the "one open loan per item" index. When units return, `serveQueue` takes the stock first and then moves the loan, so two requests can never give one unit to two people.
 - **Uncollected holds end on the server.** A check runs every minute, whether or not anyone has the site open. It also restarts a queue that got stuck, for example after a crash.
 - **Live updates use Server-Sent Events, not WebSockets.** Updates only go from server to browser. The event says only that something changed; each browser then asks the normal API, so permission checks still decide what it sees.
+- **Movement uses the browser, not an animation library.** `lib/motion.js` has three small helpers: View Transitions for the picture that grows into a form, FLIP for lists that glide, and a tour of the sports on the sign-in page. Browsers without View Transitions simply show the new state.
+- **Themes are CSS variables.** Dark mode changes one block of colours in `styles.css`, and no component knows which theme is on.
 - **Overdue is calculated, not stored.** There is no scheduled job, and the value cannot go stale.
 - **Sessions use an httpOnly, SameSite=strict cookie.** Page scripts cannot read the token. The user is loaded on every request, so role changes apply at once.
 
@@ -175,7 +185,7 @@ Every error has the same shape:
 
 ## Testing
 
-There are 54 server tests, which run against a real temporary MongoDB, and 9 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
+There are 54 server tests, which run against a real temporary MongoDB, and 34 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
 
 The first version of the concurrency test had a flaw: it still passed after the stock protection was removed on purpose, because the HTTP test client sent requests one after another. The tests now call the services at the same instant. Each protection (atomic stock update, status filter, putting stock back, unique index, and putting stock back in the waitlist) was then removed in turn to confirm that a test fails without it.
 

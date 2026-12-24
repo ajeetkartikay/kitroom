@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client.js';
 import { Court } from '../components/Court.jsx';
 import { EquipmentFilters } from '../components/EquipmentFilters.jsx';
-import { Dialog, Field, FormError, ListState, Pager, Pegs } from '../components/ui.jsx';
+import { Dialog, Field, FormError, ListState, Pager, Pegs, Rows } from '../components/ui.jsx';
 import { CATEGORIES } from '../lib/categories.js';
 import { plural } from '../lib/format.js';
 import { useAction } from '../lib/useAction.js';
@@ -24,9 +24,9 @@ export function InventoryPage() {
       <EquipmentFilters filters={filters} setFilter={setFilter} />
       <ListState query={query} empty={<p>No equipment here. Add an item or clear the filters.</p>}>
         {(items) => (
-          <ul className="rows">
+          <Rows>
             {items.map((item) => (
-              <li key={item.id} className="row row-stock">
+              <li key={item.id} data-key={item.id} className="row row-stock">
                 <Court sport={item.category} className="court-thumb" />
                 <div className="row-main">
                   <h2>{item.name}</h2>
@@ -43,7 +43,7 @@ export function InventoryPage() {
                 </div>
               </li>
             ))}
-          </ul>
+          </Rows>
         )}
       </ListState>
       <Pager data={query.data} onPage={(page) => setFilter({ page })} />
