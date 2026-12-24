@@ -2,7 +2,7 @@ import { Equipment } from '../models/Equipment.js';
 import { Loan } from '../models/Loan.js';
 import { AppError, conflict, notFound } from '../utils/errors.js';
 import { paginate } from '../utils/paginate.js';
-import { moveLoan, POPULATE, putBackStock, takeStock } from './loanMoves.js';
+import { moveLoan, POPULATE, putBackStock, takeStock, wasNotMoved } from './loanMoves.js';
 import { queuePosition, serveQueue } from './waitlistService.js';
 
 /*
@@ -92,8 +92,10 @@ export async function issueLoan(id, manager, { note }) {
     return await issue('requested');
   } catch (err) {
     // Someone else issued, rejected or cancelled it first: put the units back.
-    await putBackStock(loan.equipment, loan.qty);
-    await serveQueue(loan.equipment);
+    if (wasNotMoved(err)) {
+      await putBackStock(loan.equipment, loan.qty);
+      await serveQueue(loan.equipment);
+    }
     throw err;
   }
 }

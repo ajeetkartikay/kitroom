@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Equipment } from '../src/models/Equipment.js';
 import { Loan } from '../src/models/Loan.js';
+import { User } from '../src/models/User.js';
 import { cancelLoan, issueLoan, requestLoan, returnLoan } from '../src/services/loanService.js';
 import { findStockDrift } from '../src/services/statsService.js';
 import { addItem, ask, signUp, stock, useDatabase } from './helpers.js';
@@ -177,6 +178,22 @@ describe('simultaneous actions', () => {
     const res = await ask(member, item).expect(409);
     expect(res.body.error).toMatchObject({ code: 'DUPLICATE', message: expect.stringContaining('already have an open') });
   });
+});
+
+it('keeps the units off the shelf if an error comes after the loan was issued', async () => {
+  const [manager, member] = [await signUp('manager'), await signUp()];
+  const item = await addItem({ total: 1 });
+  const { body: loan } = await ask(member, item);
+  // Loading the borrower is the first thing that happens after the loan is saved.
+  const find = vi.spyOn(User, 'find').mockImplementationOnce(() => { throw new Error('connection lost'); });
+  try {
+    await expect(issueLoan(loan.id, { _id: manager.id }, {})).rejects.toThrow('connection lost');
+  } finally {
+    find.mockRestore();
+  }
+  expect((await Loan.findById(loan.id)).status).toBe('issued');
+  expect(await stock(item)).toEqual({ total: 1, available: 0 });
+  expect(await findStockDrift()).toEqual([]);
 });
 
 it('the stock check finds a count that does not match the loans', async () => {

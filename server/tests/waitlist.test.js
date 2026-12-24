@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Equipment } from '../src/models/Equipment.js';
 import { Loan } from '../src/models/Loan.js';
+import { User } from '../src/models/User.js';
 import { cancelLoan, issueLoan } from '../src/services/loanService.js';
 import { findStockDrift } from '../src/services/statsService.js';
 import { serveQueue, sweepHolds } from '../src/services/waitlistService.js';
@@ -86,6 +87,24 @@ describe('the waitlist', () => {
     expect(await findStockDrift()).toEqual([]);
     await ask(members[2], item, { waitlist: true }).expect(201); // may join again
   });
+});
+
+it('keeps the units off the shelf if an error comes after the loan was held', async () => {
+  const { item, loan, members: [first] } = await allOut(1, 1);
+  const waiting = await join(first, item);
+  // Bring the unit back without serving the queue, so that the call below does it.
+  await Loan.updateOne({ _id: loan.id }, { status: 'returned', open: false });
+  await Equipment.updateOne({ _id: item.id }, { available: 1 });
+  // Loading the borrower is the first thing that happens after the loan is saved.
+  const find = vi.spyOn(User, 'find').mockImplementationOnce(() => { throw new Error('connection lost'); });
+  try {
+    await expect(serveQueue(item.id)).rejects.toThrow('connection lost');
+  } finally {
+    find.mockRestore();
+  }
+  expect(await statusOf(waiting)).toBe('held');
+  expect(await stock(item)).toEqual({ total: 1, available: 0 });
+  expect(await findStockDrift()).toEqual([]);
 });
 
 describe('the waitlist when things happen at once', () => {

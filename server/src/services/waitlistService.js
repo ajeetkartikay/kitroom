@@ -2,7 +2,7 @@ import { Loan } from '../models/Loan.js';
 import { AppError } from '../utils/errors.js';
 import { record } from './activityService.js';
 import { announce } from './liveUpdates.js';
-import { moveLoan, putBackStock, takeStock } from './loanMoves.js';
+import { moveLoan, putBackStock, takeStock, wasNotMoved } from './loanMoves.js';
 
 /*
  * The waitlist is not a separate list. A loan with the status `waiting` is in line, ordered by
@@ -48,7 +48,7 @@ export async function serveQueue(equipment) {
       announce({ to: String(held.borrower?._id), message: `Your turn: ${what(held)} is held for you for ${holdHours()} hours` });
     } catch (err) {
       // Someone else served or cancelled this loan first. Put the units back and look again.
-      await putBackStock(equipment, first.qty);
+      if (wasNotMoved(err)) await putBackStock(equipment, first.qty);
       if (!isWrongStatus(err)) throw err;
     }
   }
