@@ -55,6 +55,7 @@ export async function seed() {
     if (status === 'rejected') history.push({ status, by: manager, at: start, note: 'Needed for the inter-college match' });
     await Loan.create({
       borrower, equipment: item, qty, days, purpose, status, history,
+      createdAt: history[0].at,
       open: ['requested', 'waiting', 'issued'].includes(status),
       dueAt: issued ? new Date(+start + days * DAY) : undefined,
     });
