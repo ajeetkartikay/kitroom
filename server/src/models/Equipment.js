@@ -6,7 +6,7 @@ export const CATEGORIES = ['Football', 'Cricket', 'Badminton', 'Basketball', 'Vo
  * `available` is stored instead of being computed from loans, because one atomic update on
  * this document can then check stock and take it. See services/loanService.js.
  *
- * Invariant: available + (units on issued loans) === total
+ * Invariant: available + (units on issued and held loans) === total
  */
 const equipmentSchema = new mongoose.Schema(
   {

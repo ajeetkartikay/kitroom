@@ -51,9 +51,11 @@ export async function finishSignup({ signupId, code }, secret) {
     throw new AppError(422, 'WRONG_CODE', 'That code is not right. Check the email and try again');
   }
 
-  // Role is never read from the request. New accounts are always members.
-  const { name, email, phone, address, passwordHash } = signup;
-  const user = await User.create({ name, email, phone, address, passwordHash });
+  // Asking to be a manager only creates an application. If the form could grant the role, any
+  // student could approve their own requests.
+  const { name, email, phone, address, rollNumber, staffId, position, passwordHash } = signup;
+  const role = signup.as === 'manager' ? 'pending' : 'member';
+  const user = await User.create({ name, email, phone, address, rollNumber, staffId, position, passwordHash, role });
   await Signup.deleteMany({ email });
   return user;
 }

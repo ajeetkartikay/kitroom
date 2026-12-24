@@ -10,6 +10,7 @@ import { useAction } from '../lib/useAction.js';
 
 const VIEWS = [
   { id: 'requested', label: 'Requests', empty: 'No requests waiting.' },
+  { id: 'waitlist', label: 'Waitlist', empty: 'Nobody is waiting for equipment.' },
   { id: 'issued', label: 'Out now', empty: 'Everything is on the shelf.' },
   { id: 'overdue', label: 'Overdue', empty: 'Nothing is overdue.' },
   { id: 'closed', label: 'Closed', empty: 'No closed loans yet.' },
@@ -29,10 +30,8 @@ export function DeskPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Desk</h1>
-        {s && <p>{s.units.out} of {plural(s.units.total, 'unit')} out</p>}
-      </div>
+      <div className="page-head"><h1>Desk</h1></div>
+      {s && <Figures stats={s} onView={(id) => setView({ view: id, page: 1 })} />}
       {out.data?.items.length > 0 && (
         <DueBoard loans={out.data.items} onPick={(loan) => setClosing({ loan, action: 'return' })} />
       )}
@@ -63,11 +62,11 @@ export function DeskPage() {
                     </div>
                     <LoanStatus loan={loan} />
                     <div className="actions">
-                      {loan.status === 'requested' && (
-                        <>
-                          <button type="button" className="btn" onClick={() => setClosing({ loan, action: 'reject' })}>Reject</button>
-                          <button type="button" className="btn btn-primary" disabled={issue.isPending} onClick={() => issue.mutate(loan.id)}>Issue</button>
-                        </>
+                      {['requested', 'waiting', 'held'].includes(loan.status) && (
+                        <button type="button" className="btn" onClick={() => setClosing({ loan, action: 'reject' })}>Reject</button>
+                      )}
+                      {['requested', 'held'].includes(loan.status) && (
+                        <button type="button" className="btn btn-primary" disabled={issue.isPending} onClick={() => issue.mutate(loan.id)}>Issue</button>
                       )}
                       {loan.status === 'issued' && (
                         <button type="button" className="btn btn-primary" onClick={() => setClosing({ loan, action: 'return' })}>Take back</button>
@@ -90,6 +89,23 @@ export function DeskPage() {
   );
 }
 
+/** Where every unit is right now, and what needs an answer. The last three open their list. */
+function Figures({ stats: { units, requested, overdue, waitlist }, onView }) {
+  return (
+    <dl className="figures">
+      <div><dt>On the shelf</dt><dd>{units.available}<small> of {units.total}</small></dd></div>
+      <div><dt>Out on loan</dt><dd>{units.out}</dd></div>
+      <div><dt>Held for collection</dt><dd>{units.held}</dd></div>
+      {[['requested', 'Requests to answer', requested], ['waitlist', 'On the waitlist', waitlist], ['overdue', 'Overdue loans', overdue]].map(([id, label, value]) => (
+        <div key={id} className={id === 'overdue' && value > 0 ? 'figure-late' : undefined}>
+          <dt>{label}</dt>
+          <dd>{value}{value > 0 && <button type="button" onClick={() => onView(id)}>Show<span className="hidden"> {label.toLowerCase()}</span></button>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function TopItems({ items }) {
   const max = items[0].loans;
   return (
@@ -109,7 +125,7 @@ function CloseDialog({ loan, action, onClose }) {
   const [damaged, setDamaged] = useState(0);
   const [note, setNote] = useState('');
   const close = useAction((body) => api.loanAction(loan.id, action, body), {
-    success: isReturn ? 'Returned and back in stock' : 'Request rejected',
+    success: isReturn ? 'Returned' : 'Request rejected',
     toastErrors: false,
     onSuccess: onClose,
   });

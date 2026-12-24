@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { validate } from '../middleware/validate.js';
+import { record } from '../services/activityService.js';
 import { createToken, finishSignup, login, SESSION_COOKIE, SESSION_MS, startSignup } from '../services/authService.js';
+import { announce } from '../services/liveUpdates.js';
 import { AppError } from '../utils/errors.js';
 import { loginBody, registerBody, verifyBody } from '../validation/schemas.js';
 
@@ -35,6 +37,10 @@ export function authRoutes({ auth, jwtSecret, secureCookie, authLimit, sendCode,
 
   router.post('/verify', limiter, validate({ body: verifyBody }), async (req, res) => {
     const user = await finishSignup(req.valid.body, jwtSecret);
+    if (user.role === 'pending') {
+      await record({ action: 'people.applied', by: user._id, summary: `${user.name} asked to be a manager (${user.position})` });
+      announce({ to: 'manager', message: `${user.name} asked to be a manager` });
+    }
     signIn(res, user).status(201).json({ user });
   });
 

@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { connectDb, disconnectDb } from './config/db.js';
 import { loadEnv } from './config/env.js';
 import { createMailer } from './services/mailer.js';
+import { startSweeper } from './services/waitlistService.js';
 
 try {
   const env = loadEnv();
@@ -11,6 +12,7 @@ try {
     nodeEnv: env.NODE_ENV,
     sendCode: createMailer({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM }),
   });
+  const stopSweeper = startSweeper();
   const server = app.listen(env.PORT, (err) => {
     if (err) throw err;
     console.log(`API ready on http://localhost:${env.PORT}`);
@@ -18,6 +20,7 @@ try {
 
   // Finish requests that are in progress before closing the database.
   const stop = () => {
+    stopSweeper();
     server.close(() => disconnectDb().then(() => process.exit(0)));
     // Live update connections never end by themselves, so close whatever is left after 3 seconds.
     setTimeout(() => server.closeAllConnections(), 3000).unref();

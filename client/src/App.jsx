@@ -1,11 +1,14 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.jsx';
 import { useAuth } from './context/AuthContext.jsx';
+import { ActivityPage } from './pages/ActivityPage.jsx';
 import { CataloguePage } from './pages/CataloguePage.jsx';
 import { DeskPage } from './pages/DeskPage.jsx';
 import { InventoryPage } from './pages/InventoryPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { MyLoansPage } from './pages/MyLoansPage.jsx';
+import { PendingPage } from './pages/PendingPage.jsx';
+import { PeoplePage } from './pages/PeoplePage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 
 // Hiding pages by role is for convenience. The API checks the role on every request.
@@ -29,6 +32,9 @@ export function App() {
       </Routes>
     );
   }
+  if (user.role === 'pending') {
+    return <Routes><Route element={<Layout />}><Route path="*" element={<PendingPage />} /></Route></Routes>;
+  }
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -36,6 +42,8 @@ export function App() {
           <>
             <Route index element={<DeskPage />} />
             <Route path="inventory" element={<InventoryPage />} />
+            <Route path="people" element={<PeoplePage />} />
+            <Route path="activity" element={<ActivityPage />} />
           </>
         ) : (
           <>

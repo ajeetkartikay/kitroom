@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { createApp } from '../src/app.js';
 import { connectDb, disconnectDb } from '../src/config/db.js';
+import { Activity } from '../src/models/Activity.js';
 import { Equipment } from '../src/models/Equipment.js';
 import { Loan } from '../src/models/Loan.js';
 import { Signup } from '../src/models/Signup.js';
@@ -23,7 +24,7 @@ export function useDatabase() {
     mongo = await MongoMemoryServer.create();
     await connectDb(mongo.getUri());
   });
-  beforeEach(() => Promise.all([User.deleteMany(), Equipment.deleteMany(), Loan.deleteMany(), Signup.deleteMany()]));
+  beforeEach(() => Promise.all([User.deleteMany(), Equipment.deleteMany(), Loan.deleteMany(), Signup.deleteMany(), Activity.deleteMany()]));
   afterAll(async () => {
     await disconnectDb();
     await mongo?.stop();
@@ -35,7 +36,7 @@ let n = 0;
 export async function signUp(role = 'member') {
   const agent = request.agent(app);
   const email = `user${++n}@test.com`;
-  const form = { name: `User ${n}`, email, phone: '9876543210', address: `Room ${n + 100}`, password: PASSWORD };
+  const form = { name: `User ${n}`, email, phone: '9876543210', address: `Room ${n + 100}`, password: PASSWORD, as: 'member', rollNumber: `ROLL${n}` };
   const { body } = await agent.post('/api/auth/register').send(form);
   const res = await agent.post('/api/auth/verify').send({ signupId: body.signupId, code: lastCode(email) });
   if (role === 'manager') await User.updateOne({ email }, { role });

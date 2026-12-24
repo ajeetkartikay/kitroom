@@ -27,13 +27,15 @@ export function subscribe(req, res) {
 /**
  * Tells every browser that something changed. It carries no data: each browser asks the
  * normal API again, so the usual permission checks decide what each person sees.
- * `notice` is a short message for all managers or for one member.
+ * `notice` is a short message for all managers or for one person. With `account` it also asks
+ * that person's browser to load who they are again, for example after becoming a manager.
  */
 export function announce(notice) {
   for (const { res, userId, role } of clients) {
     res.write('event: change\ndata: {}\n\n');
     if (notice && (notice.to === userId || notice.to === role)) {
       res.write(`event: notice\ndata: ${JSON.stringify({ message: notice.message })}\n\n`);
+      if (notice.account) res.write('event: account\ndata: {}\n\n');
     }
   }
 }

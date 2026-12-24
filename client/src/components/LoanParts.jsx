@@ -2,9 +2,16 @@ import { dateTime, dueLabel, shortDate } from '../lib/format.js';
 
 export function LoanStatus({ loan }) {
   const tone = loan.overdue ? 'overdue' : loan.status;
-  const text = loan.status === 'issued'
-    ? dueLabel(loan.dueAt)
-    : { requested: 'Waiting for approval', returned: 'Returned', rejected: 'Not approved', cancelled: 'Cancelled' }[loan.status];
+  const text = {
+    requested: () => 'Waiting for approval',
+    waiting: () => `Number ${loan.position} in line`,
+    held: () => `Held until ${dateTime(loan.holdUntil)}`,
+    issued: () => dueLabel(loan.dueAt),
+    returned: () => 'Returned',
+    rejected: () => 'Not approved',
+    cancelled: () => 'Cancelled',
+    expired: () => 'Hold ran out',
+  }[loan.status]();
   return <span className={`tag tag-${tone}`}>{text}</span>;
 }
 
@@ -19,7 +26,11 @@ export function Contact({ person, label }) {
   );
 }
 
-const VERBS = { requested: 'Requested', issued: 'Issued', returned: 'Returned', rejected: 'Rejected', cancelled: 'Cancelled' };
+const VERBS = {
+  requested: 'Requested', waiting: 'Joined the waitlist', held: 'Put aside', issued: 'Issued',
+  returned: 'Returned', rejected: 'Rejected', cancelled: 'Cancelled', expired: 'Hold ran out',
+};
+const BY_SYSTEM = ['held', 'expired'];
 
 export function LoanHistory({ loan }) {
   return (
@@ -28,7 +39,8 @@ export function LoanHistory({ loan }) {
       <ol>
         {loan.history.map((h) => (
           <li key={h.at}>
-            <strong>{VERBS[h.status]}</strong> by {h.by?.name ?? 'a removed account'}, {dateTime(h.at)}
+            <strong>{VERBS[h.status]}</strong>
+            {!BY_SYSTEM.includes(h.status) && ` by ${h.by?.name ?? 'a removed account'}`}, {dateTime(h.at)}
             {h.note && <span className="muted"> – {h.note}</span>}
           </li>
         ))}

@@ -8,11 +8,15 @@ import mongoose from 'mongoose';
 import morgan from 'morgan';
 import { requireAuth, requireRole } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { validate } from './middleware/validate.js';
 import { authRoutes } from './routes/auth.js';
 import { equipmentRoutes } from './routes/equipment.js';
 import { loanRoutes } from './routes/loans.js';
+import { peopleRoutes } from './routes/people.js';
+import { listActivity } from './services/activityService.js';
 import { subscribe } from './services/liveUpdates.js';
 import { getStats } from './services/statsService.js';
+import { activityQuery } from './validation/schemas.js';
 
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 
@@ -33,9 +37,15 @@ export function createApp({ jwtSecret, sendCode, nodeEnv = 'development', authLi
     res.status(up ? 200 : 503).json({ status: up ? 'ok' : 'database unavailable', demo });
   });
   app.use('/api/auth', authRoutes({ auth, jwtSecret, secureCookie: production, authLimit, sendCode, demo }));
-  app.use('/api/equipment', auth, equipmentRoutes);
-  app.use('/api/loans', auth, loanRoutes);
-  app.get('/api/stats', auth, requireRole('manager'), async (_req, res) => res.json(await getStats()));
+  const approved = requireRole('member', 'manager'); // not people whose application is pending
+  const manager = requireRole('manager');
+  app.use('/api/equipment', auth, approved, equipmentRoutes);
+  app.use('/api/loans', auth, approved, loanRoutes);
+  app.use('/api/people', auth, manager, peopleRoutes);
+  app.get('/api/activity', auth, manager, validate({ query: activityQuery }), async (req, res) => {
+    res.json(await listActivity(req.valid.query));
+  });
+  app.get('/api/stats', auth, manager, async (_req, res) => res.json(await getStats()));
   app.get('/api/events', auth, subscribe);
   app.use('/api', notFoundHandler);
 

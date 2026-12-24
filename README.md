@@ -29,15 +29,20 @@ Open http://localhost:5173 and use the two demo buttons on the sign-in page. The
 ## Features
 
 **Members**
-- Create an account with a phone number and address, confirmed by a code sent to their email
+- Create an account with a roll number, phone and address, confirmed by a code sent to their email
 - Search and filter equipment, with live stock for each item
 - Request a quantity for a number of days, within each item's limits
 - Follow each loan from request to return, and cancel a request that has not been answered
 - Get told the moment a request is approved or rejected, and see which manager to call
 
+- Join the waitlist when an item is out, see their place in line, and get the item put aside when it is their turn
+
 **Managers**
+- Apply with a staff ID and position; a current manager has to approve
 - See new requests appear live, then issue or reject them, oldest first
 - See the phone and address of each borrower
+- See where every unit is: on the shelf, out on loan, or held for collection
+- Read a log of who did what, with old and new values, filtered by type, text and date
 - See the week ahead: what is due back on each day, and what is late
 - Take equipment back and record damaged or lost units, which leave the inventory
 - See what is out, what is overdue and what is borrowed most
@@ -46,6 +51,8 @@ Open http://localhost:5173 and use the two demo buttons on the sign-in page. The
 **Rules the server enforces**
 - Stock can never go below zero, even when several managers act at once
 - A member has at most one open request or loan per item
+- Returned units go to the first person in line, and nobody can overtake them
+- A held item that is not collected in 24 hours goes to the next person
 - A member with overdue equipment cannot request more
 - The due date is counted from handover, not from the request
 
@@ -54,6 +61,8 @@ Every item has a small animated scene of its sport, played on a court with the r
 | Equipment | Request |
 | --- | --- |
 | ![Equipment list](docs/screenshots/equipment.png) | ![Request form](docs/screenshots/request.png) |
+| **Joining the waitlist** | **Activity log** |
+| ![Waitlist](docs/screenshots/waitlist.png) | ![Activity](docs/screenshots/activity.png) |
 | **Inventory** | **Taking equipment back** |
 | ![Inventory](docs/screenshots/inventory.png) | ![Return form](docs/screenshots/return.png) |
 
@@ -98,6 +107,10 @@ client/
 stateDiagram-v2
   [*] --> requested: member asks
   requested --> issued: manager issues, stock goes down
+  [*] --> waiting: nothing on the shelf
+  waiting --> held: first in line, stock put aside
+  held --> issued: collected
+  held --> expired: not collected in time
   requested --> rejected: manager
   requested --> cancelled: member
   issued --> returned: manager takes back, stock goes up
@@ -110,6 +123,9 @@ stateDiagram-v2
 - **No multi-document transactions.** They need a replica set, and a plain local MongoDB is not one. Instead, writes are ordered so that a crash between them leaves stock too low, never too high. `npm run check-stock` finds any mismatch.
 - **An account exists only after the email is confirmed.** The form is kept in a separate `signups` collection that MongoDB empties by itself after 15 minutes. Codes are stored as a keyed hash, and five wrong tries end a code.
 - **Contact details are shared narrowly.** Managers see a borrower's phone and address. A member sees only the phone of the manager who handled their loan. Tests check this.
+- **Nobody can make themselves a manager.** The sign-up form creates an application, not a role. Otherwise any student could approve their own requests. The first manager is made on the server with `npm run make-manager`.
+- **The waitlist is a loan status, not a second list.** Someone in line has a loan with the status `waiting`. This reuses the history, the permissions and the "one open loan per item" index. When units return, `serveQueue` takes the stock first and then moves the loan, so two requests can never give one unit to two people.
+- **Uncollected holds end on the server.** A check runs every minute, whether or not anyone has the site open. It also restarts a queue that got stuck, for example after a crash.
 - **Live updates use Server-Sent Events, not WebSockets.** Updates only go from server to browser. The event says only that something changed; each browser then asks the normal API, so permission checks still decide what it sees.
 - **Overdue is calculated, not stored.** There is no scheduled job, and the value cannot go stale.
 - **Sessions use an httpOnly, SameSite=strict cookie.** Page scripts cannot read the token. The user is loaded on every request, so role changes apply at once.
@@ -137,7 +153,7 @@ All routes start with `/api`. Everything except `health`, `register`, `verify`, 
 
 | Method and path | Who | Purpose |
 | --- | --- | --- |
-| POST `/auth/register`, then `/auth/verify` | Anyone | Send a code, then create the account |
+| POST `/auth/register`, then `/auth/verify` | Anyone | Send a code, then create the account or application |
 | POST `/auth/login`, `/auth/logout` | Anyone | Accounts and sessions |
 | GET `/auth/me` | Signed in | Current user |
 | GET `/equipment?search&category&inStock&page&limit` | Signed in | Browse |
@@ -145,6 +161,8 @@ All routes start with `/api`. Everything except `health`, `register`, `verify`, 
 | GET `/loans?view&page&limit` | Signed in | Own loans; managers see all |
 | POST `/loans`, `/loans/:id/cancel` | Member | Request, cancel |
 | POST `/loans/:id/issue`, `/reject`, `/return` | Manager | Handle a loan |
+| GET `/people/applicants`, POST `/people/:id/approve`, `/decline` | Manager | Manager applications |
+| GET `/activity?group&search&from&to&page` | Manager | Activity log |
 | GET `/events` | Signed in | Stream of live updates |
 | GET `/stats` | Manager | Numbers for the desk |
 | GET `/health` | Anyone | Is the API and database up |
@@ -157,13 +175,15 @@ Every error has the same shape:
 
 ## Testing
 
-There are 40 server tests, which run against a real temporary MongoDB, and 9 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
+There are 54 server tests, which run against a real temporary MongoDB, and 9 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
 
-The first version of the concurrency test had a flaw: it still passed after the stock protection was removed on purpose, because the HTTP test client sent requests one after another. The tests now call the services at the same instant. Each protection (atomic stock update, status filter, putting stock back, unique index) was then removed in turn to confirm that a test fails without it.
+The first version of the concurrency test had a flaw: it still passed after the stock protection was removed on purpose, because the HTTP test client sent requests one after another. The tests now call the services at the same instant. Each protection (atomic stock update, status filter, putting stock back, unique index, and putting stock back in the waitlist) was then removed in turn to confirm that a test fails without it.
 
 ## Known limitations
 
 - No password reset, no overdue reminders by email, and no page to edit your own details yet.
+- The activity log is written just after the action, not in the same transaction, so a crash between the two could lose a line.
+- The hold check runs in every server process. That is safe, but wasteful with many servers.
 - Phone numbers are checked for format only, not confirmed with a code.
 - A crash exactly between two writes can leave stock too low. `check-stock` reports it but does not repair it.
 - Signing out clears the cookie but does not cancel a copied token, which stays valid for up to 7 days.

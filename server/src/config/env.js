@@ -12,6 +12,7 @@ const schema = z.object({
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   SMTP_URL: z.string().optional(),
+  HOLD_HOURS: z.coerce.number().positive().max(24 * 14).default(24),
   MAIL_FROM: z.string().default('KitRoom <no-reply@kitroom.test>'),
 }).refine((env) => env.NODE_ENV !== 'production' || env.SMTP_URL, {
   path: ['SMTP_URL'],

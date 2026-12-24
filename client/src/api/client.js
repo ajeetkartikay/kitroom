@@ -45,5 +45,8 @@ export const api = {
   requestLoan: (body) => send('POST', '/loans', body),
   loanAction: (id, action, body = {}) => send('POST', `/loans/${id}/${action}`, body),
 
+  applicants: () => send('GET', '/people/applicants'),
+  answerApplicant: (id, answer) => send('POST', `/people/${id}/${answer}`),
+  activity: (params) => send('GET', `/activity?${toQuery(params)}`),
   stats: () => send('GET', '/stats'),
 };

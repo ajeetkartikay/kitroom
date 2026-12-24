@@ -11,7 +11,7 @@ import { useAction } from '../lib/useAction.js';
 export function MyLoansPage() {
   const [page, setPage] = useState(1);
   const query = useQuery({ queryKey: ['loans', 'mine', page], queryFn: () => api.loans({ page }) });
-  const cancel = useAction((id) => api.loanAction(id, 'cancel'), { success: 'Request cancelled' });
+  const cancel = useAction((id) => api.loanAction(id, 'cancel'), { success: 'Cancelled' });
 
   return (
     <>
@@ -26,16 +26,17 @@ export function MyLoansPage() {
                   <h2>{loan.equipment.name}</h2>
                   <p className="muted">{plural(loan.qty, 'unit')} for {plural(loan.days, 'day')}</p>
                   {/* The last person to act on it, once a manager has. */}
-                  {loan.status !== 'requested' && loan.status !== 'cancelled' && (
+                  {['issued', 'returned', 'rejected'].includes(loan.status) && (
                     <Contact person={loan.history.at(-1).by} label={`Handled by ${loan.history.at(-1).by?.name}. Call`} />
                   )}
+                  {loan.status === 'held' && <p>It is your turn. Collect it before the hold runs out.</p>}
                   <LoanHistory loan={loan} />
                 </div>
                 <LoanStatus loan={loan} />
                 <div className="actions">
-                  {loan.status === 'requested' && (
+                  {['requested', 'waiting', 'held'].includes(loan.status) && (
                     <button type="button" className="btn" disabled={cancel.isPending} onClick={() => cancel.mutate(loan.id)}>
-                      Cancel request
+                      {loan.status === 'waiting' ? 'Leave waitlist' : loan.status === 'held' ? 'Give it up' : 'Cancel request'}
                     </button>
                   )}
                 </div>

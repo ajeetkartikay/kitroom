@@ -9,6 +9,7 @@ import { app, JWT_SECRET, lastCode, PASSWORD, signUp, useDatabase } from './help
 useDatabase();
 const person = {
   name: 'Asha', email: 'Asha@Test.com ', phone: '+91 98765-43210', address: 'Hostel A, room 112', password: PASSWORD,
+  as: 'member', rollNumber: '2023bcs0177',
 };
 const register = (body = person) => request(app).post('/api/auth/register').send(body);
 const verify = (signupId, code) => request(app).post('/api/auth/verify').send({ signupId, code });
@@ -24,7 +25,7 @@ describe('creating an account', () => {
     const res = await verify(body.signupId, lastCode('asha@test.com')).expect(201);
     expect(res.body.user).toEqual({
       id: expect.any(String), name: 'Asha', email: 'asha@test.com', role: 'member',
-      phone: '+919876543210', address: 'Hostel A, room 112',
+      phone: '+919876543210', address: 'Hostel A, room 112', rollNumber: '2023BCS0177',
     });
     expect(res.headers['set-cookie'][0]).toMatch(/HttpOnly.*SameSite=Strict/i);
   });
@@ -67,8 +68,8 @@ describe('creating an account', () => {
   });
 
   it('reports every invalid field', async () => {
-    const res = await register({ name: 'A', email: 'nope', phone: '12', address: '', password: 'short' }).expect(400);
-    expect(res.body.error.details.map((d) => d.field)).toEqual(['name', 'email', 'phone', 'address', 'password']);
+    const res = await register({ as: 'member', name: 'A', email: 'nope', phone: '12', address: '', password: 'short' }).expect(400);
+    expect(res.body.error.details.map((d) => d.field)).toEqual(['name', 'email', 'phone', 'address', 'password', 'rollNumber']);
   });
 
   it('says so when the email cannot be sent', async () => {

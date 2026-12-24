@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
-export const LOAN_STATUSES = ['requested', 'issued', 'returned', 'rejected', 'cancelled'];
+export const CLOSED_STATUSES = ['returned', 'rejected', 'cancelled', 'expired'];
+export const LOAN_STATUSES = ['requested', 'waiting', 'held', 'issued', ...CLOSED_STATUSES];
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -12,9 +13,10 @@ const loanSchema = new mongoose.Schema(
     days: { type: Number, required: true, min: 1 },
     purpose: { type: String, trim: true, default: '' },
     status: { type: String, enum: LOAN_STATUSES, default: 'requested' },
-    // True while requested or issued. It exists so the partial unique index below can use it.
+    // True until the loan is closed. It exists so the partial unique index below can use it.
     open: { type: Boolean, default: true },
     dueAt: Date,
+    holdUntil: Date, // for `held`: collect before this time
     damaged: { type: Number, default: 0, min: 0 },
     history: [
       {
@@ -36,6 +38,7 @@ loanSchema.index(
 );
 loanSchema.index({ status: 1, dueAt: 1 });
 loanSchema.index({ borrower: 1, createdAt: -1 });
+loanSchema.index({ equipment: 1, status: 1, createdAt: 1 }); // the waitlist of one item
 
 // Overdue is worked out from the due date, never stored, so it can never be out of date.
 loanSchema.virtual('overdue').get(function overdue() {

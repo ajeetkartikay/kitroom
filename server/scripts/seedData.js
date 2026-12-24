@@ -1,3 +1,4 @@
+import { Activity } from '../src/models/Activity.js';
 import { Equipment } from '../src/models/Equipment.js';
 import { Loan } from '../src/models/Loan.js';
 import { User } from '../src/models/User.js';
@@ -20,19 +21,21 @@ const ITEMS = [
   ['Volleyball', 'Volleyball', 'Rack C', 6, 2, 2],
   ['Table tennis bat', 'Table tennis', 'Drawer 1', 8, 4, 1],
   ['Stopwatch', 'Athletics', 'Drawer 2', 3, 1, 5],
+  ['Javelin', 'Athletics', 'Rack D', 1, 1, 2],
 ];
 
 /** Replaces everything in the database with sample data. */
 export async function seed() {
-  await Promise.all([User.deleteMany(), Equipment.deleteMany(), Loan.deleteMany()]);
+  await Promise.all([User.deleteMany(), Equipment.deleteMany(), Loan.deleteMany(), Activity.deleteMany()]);
 
   // These phone numbers are from a range reserved for fiction, so nobody real gets called.
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const [manager, asha, rohan, meera] = await User.create([
-    { name: 'Kit Manager', email: 'manager@kitroom.test', phone: '+12025550100', address: 'Equipment room, sports block', passwordHash, role: 'manager' },
-    { name: 'Asha Nair', email: 'asha@kitroom.test', phone: '+12025550101', address: 'Hostel A, room 112', passwordHash },
-    { name: 'Rohan Das', email: 'rohan@kitroom.test', phone: '+12025550102', address: 'Hostel B, room 204', passwordHash },
-    { name: 'Meera Iyer', email: 'meera@kitroom.test', phone: '+12025550103', address: 'Hostel A, room 305', passwordHash },
+    { name: 'Kit Manager', email: 'manager@kitroom.test', phone: '+12025550100', address: 'Equipment room, sports block', staffId: 'SP-01', position: 'Sports officer', passwordHash, role: 'manager' },
+    { name: 'Asha Nair', email: 'asha@kitroom.test', phone: '+12025550101', address: 'Hostel A, room 112', rollNumber: '2023BCS0901', passwordHash },
+    { name: 'Rohan Das', email: 'rohan@kitroom.test', phone: '+12025550102', address: 'Hostel B, room 204', rollNumber: '2023BCS0902', passwordHash },
+    { name: 'Meera Iyer', email: 'meera@kitroom.test', phone: '+12025550103', address: 'Hostel A, room 305', rollNumber: '2024BEC0903', passwordHash },
+    { name: 'Dev Menon', email: 'dev@kitroom.test', phone: '+12025550104', address: 'Sports office', staffId: 'SP-07', position: 'Cricket captain', passwordHash, role: 'pending' },
   ]);
 
   const items = await Equipment.create(
@@ -46,13 +49,13 @@ export async function seed() {
   async function loan(borrower, item, qty, days, purpose, status, startedDaysAgo) {
     const issued = status === 'issued' || status === 'returned';
     const start = ago(startedDaysAgo);
-    const history = [{ status: 'requested', by: borrower, at: ago(startedDaysAgo + 0.1), note: purpose }];
+    const history = [{ status: status === 'waiting' ? status : 'requested', by: borrower, at: ago(startedDaysAgo + 0.1), note: purpose }];
     if (issued) history.push({ status: 'issued', by: manager, at: start });
     if (status === 'returned') history.push({ status, by: manager, at: ago(startedDaysAgo - days * 0.8) });
     if (status === 'rejected') history.push({ status, by: manager, at: start, note: 'Needed for the inter-college match' });
     await Loan.create({
       borrower, equipment: item, qty, days, purpose, status, history,
-      open: status === 'requested' || status === 'issued',
+      open: ['requested', 'waiting', 'issued'].includes(status),
       dueAt: issued ? new Date(+start + days * DAY) : undefined,
     });
     if (status === 'issued') await Equipment.updateOne({ _id: item }, { $inc: { available: -qty } });
@@ -68,5 +71,18 @@ export async function seed() {
   await loan(rohan, find('Match football'), 2, 3, 'Freshers match', 'returned', 12);
   await loan(meera, find('Match football'), 4, 2, 'Weekend game', 'returned', 16);
   await loan(asha, find('Batting pads'), 2, 2, 'Friendly', 'rejected', 6);
+  await loan(meera, find('Javelin'), 1, 2, 'Throwing practice', 'issued', 1);
+  await loan(asha, find('Javelin'), 1, 2, 'Trials for the athletics meet', 'waiting', 0.3);
   await loan(asha, find('Marker cones'), 10, 2, 'Agility session', 'returned', 20);
+
+  // Build the activity log from the loans above, so both tell the same story.
+  const words = { requested: 'asked for', waiting: 'joined the waitlist for' };
+  const loans = await Loan.find().populate('borrower equipment');
+  await Activity.create(loans.flatMap((l) => l.history.map(({ status, by, at }) => {
+    const what = `${l.qty} × ${l.equipment.name}`;
+    const summary = words[status]
+      ? `${l.borrower.name} ${words[status]} ${what}`
+      : { issued: `${what} issued to`, returned: `${what} returned by`, rejected: `${what} refused to` }[status] + ` ${l.borrower.name}`;
+    return { action: `loan.${status === 'waiting' ? 'requested' : status}`, by, at, summary };
+  })));
 }

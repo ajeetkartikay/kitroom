@@ -12,7 +12,7 @@ export const requireAuth = (jwtSecret) => async (req, _res, next) => {
   next();
 };
 
-export const requireRole = (role) => (req, _res, next) => {
-  if (req.user.role !== role) throw forbidden();
+export const requireRole = (...roles) => (req, _res, next) => {
+  if (!roles.includes(req.user.role)) throw forbidden();
   next();
 };
