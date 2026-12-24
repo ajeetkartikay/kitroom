@@ -206,15 +206,18 @@ The first version of the concurrency test had a flaw: it still passed after the 
 
 ## AI development experience
 
-<!-- TODO: fill this in from what you really did in Code0, then delete this comment. -->
-
-The first version of this project was built with help from Claude. I then used **Code0 (CodeZero AI IDE)** in VS Code for the tasks below.
+The first version of this project was built with help from Claude. I then used **Code0 (CodeZero AI IDE)** in VS Code for the three tasks below. For each change I asked for a plan first, then for tests that fail, and only then for the code. I also used Claude to review Code0's plans and results.
 
 ### Tasks where I used Code0
 
 | # | What I asked Code0 to do | How it helped | What I checked myself | Result |
 | --- | --- | --- | --- | --- |
-| 1 | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
-| 2 | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
-| 3 | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
-| 4 | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
+| 1 | Trace what happens when a manager clicks "Issue", from `DeskPage.jsx` to MongoDB and back, and explain what stops two managers from issuing the last unit | Named the file and function of every step ([picture](docs/code0/1_code0_trace.png)). It also pointed out a case the tests had missed | Read `takeStock` and `moveLoan` in `loanMoves.js` next to its answer | No code changed, but it led to task 2 |
+| 2 | Fix that case: if loading the borrower's details failed just after a loan was saved, the units went back on the shelf while the member still had them | Found the same problem in the waitlist, then planned one small helper for both ([plan](docs/code0/2_code0_plan.png), [fix](docs/code0/3_code0_fix.png)) | Read the plan before allowing any edit, and had the two new tests run before the fix to see them fail | 2 tests failed before the fix, all 56 passed after it ([results](docs/code0/4_code0_test_results.png)) |
+| 3 | Let a manager download a desk tab as a CSV file, safe against formula injection | Reused the filter and order of the list, so the file matches the screen, and wrote 14 tests ([results](docs/code0/5_code0_csv_results.png)) | Downloaded three tabs in the browser, compared them with the screen, then took an item back and found it in the new file | Works. The file also showed that the sample loans had wrong request dates, which I fixed by hand |
+
+### What I learned from it
+
+- **All tests passing does not mean there is no bug.** The bug in task 2 was in a path that no test covered.
+- **If it is not certain that a loan was saved, the count should err on the low side.** A count that is too low hides a bat until someone corrects it. A count that is too high promises the same bat to two people.
+- **Using the feature shows things tests do not.** The wrong sample dates were easy to miss in the app, but clear in the file.
