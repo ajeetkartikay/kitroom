@@ -92,6 +92,20 @@ describe('who can do what', () => {
     expect((await asha.get('/api/loans')).body.total).toBe(1);
   });
 
+  it('shares contact details only between the borrower and managers', async () => {
+    const [manager, asha, rohan] = [await signUp('manager'), await signUp(), await signUp()];
+    const item = await addItem();
+    const { body: loan } = await ask(asha, item);
+    const { body: issued } = await act(manager, loan, 'issue');
+    expect(issued.borrower).toMatchObject({ phone: '9876543210', address: expect.stringContaining('Room') });
+
+    const mine = (await asha.get('/api/loans')).body.items[0];
+    expect(mine.history.at(-1).by).toMatchObject({ phone: '9876543210' }); // the manager to call
+    expect(mine.history.at(-1).by.address).toBeUndefined();
+    const others = await Promise.all(['/api/loans', '/api/equipment'].map((url) => rohan.get(url)));
+    expect(JSON.stringify(others.map((r) => r.body))).not.toContain('9876543210');
+  });
+
   it('shows managers every loan, filtered by view', async () => {
     const [manager, asha, rohan] = [await signUp('manager'), await signUp(), await signUp()];
     const item = await addItem();

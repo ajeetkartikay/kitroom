@@ -8,6 +8,17 @@ export function LoanStatus({ loan }) {
   return <span className={`tag tag-${tone}`}>{text}</span>;
 }
 
+/** A phone number that can be tapped to call, and an address if there is one. */
+export function Contact({ person, label }) {
+  if (!person?.phone) return null;
+  return (
+    <p className="contact">
+      {label} <a href={`tel:${person.phone}`}>{person.phone}</a>
+      {person.address && <span className="muted">, {person.address}</span>}
+    </p>
+  );
+}
+
 const VERBS = { requested: 'Requested', issued: 'Issued', returned: 'Returned', rejected: 'Rejected', cancelled: 'Cancelled' };
 
 export function LoanHistory({ loan }) {

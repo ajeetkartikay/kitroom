@@ -1,11 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.jsx';
 import { useAuth } from './context/AuthContext.jsx';
-import { AuthPage } from './pages/AuthPage.jsx';
 import { CataloguePage } from './pages/CataloguePage.jsx';
 import { DeskPage } from './pages/DeskPage.jsx';
 import { InventoryPage } from './pages/InventoryPage.jsx';
+import { LoginPage } from './pages/LoginPage.jsx';
 import { MyLoansPage } from './pages/MyLoansPage.jsx';
+import { RegisterPage } from './pages/RegisterPage.jsx';
 
 // Hiding pages by role is for convenience. The API checks the role on every request.
 export function App() {
@@ -22,8 +23,8 @@ export function App() {
   if (!user) {
     return (
       <Routes>
-        <Route path="/register" element={<AuthPage key="register" mode="register" />} />
-        <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );

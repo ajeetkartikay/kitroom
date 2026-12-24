@@ -1,36 +1,86 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { loadEnv } from '../src/config/env.js';
+import { Signup } from '../src/models/Signup.js';
 import { User } from '../src/models/User.js';
-import { app, JWT_SECRET, PASSWORD, signUp, useDatabase } from './helpers.js';
+import { app, JWT_SECRET, lastCode, PASSWORD, signUp, useDatabase } from './helpers.js';
 
 useDatabase();
-const person = { name: 'Asha', email: 'Asha@Test.com ', password: PASSWORD };
+const person = {
+  name: 'Asha', email: 'Asha@Test.com ', phone: '+91 98765-43210', address: 'Hostel A, room 112', password: PASSWORD,
+};
+const register = (body = person) => request(app).post('/api/auth/register').send(body);
+const verify = (signupId, code) => request(app).post('/api/auth/verify').send({ signupId, code });
+const wrong = (code) => (code === '000000' ? '111111' : '000000');
 
-describe('accounts', () => {
-  it('registers, signs in with an httpOnly cookie and never returns the password hash', async () => {
-    const res = await request(app).post('/api/auth/register').send(person).expect(201);
-    expect(res.body.user).toEqual({ id: expect.any(String), name: 'Asha', email: 'asha@test.com', role: 'member' });
+describe('creating an account', () => {
+  it('needs the emailed code, then signs in with an httpOnly cookie', async () => {
+    const { body, headers } = await register().expect(202);
+    expect(headers['set-cookie']).toBeUndefined();
+    expect(body).toEqual({ signupId: expect.any(String), email: 'asha@test.com' }); // the code is not in the answer
+    expect(await User.countDocuments()).toBe(0);
+
+    const res = await verify(body.signupId, lastCode('asha@test.com')).expect(201);
+    expect(res.body.user).toEqual({
+      id: expect.any(String), name: 'Asha', email: 'asha@test.com', role: 'member',
+      phone: '+919876543210', address: 'Hostel A, room 112',
+    });
     expect(res.headers['set-cookie'][0]).toMatch(/HttpOnly.*SameSite=Strict/i);
   });
 
+  it('stops after five wrong codes, even with the right one', async () => {
+    const { body } = await register();
+    const code = lastCode('asha@test.com');
+    const tries = await Promise.all(Array.from({ length: 8 }, () => verify(body.signupId, wrong(code))));
+    expect(tries.map((r) => r.status).sort()).toEqual([410, 410, 410, 422, 422, 422, 422, 422]);
+    await verify(body.signupId, code).expect(410);
+  });
+
+  it('refuses an expired code', async () => {
+    const { body } = await register();
+    await Signup.updateOne({ _id: body.signupId }, { expiresAt: new Date(Date.now() - 1) });
+    await verify(body.signupId, lastCode('asha@test.com')).expect(410);
+  });
+
+  it('does not let a stranger use my code to confirm their password', async () => {
+    const mine = (await register()).body;
+    const myCode = lastCode('asha@test.com');
+    const theirs = (await register({ ...person, password: 'stranger-pass' })).body;
+    const theirCode = lastCode('asha@test.com');
+    if (myCode !== theirCode) await verify(theirs.signupId, myCode).expect(422);
+    await verify(mine.signupId, myCode).expect(201);
+    await request(app).post('/api/auth/login').send({ email: 'asha@test.com', password: PASSWORD }).expect(200);
+    await verify(theirs.signupId, theirCode).expect(410);
+  });
+
   it('ignores a role sent at registration', async () => {
-    const res = await request(app).post('/api/auth/register').send({ ...person, role: 'manager' }).expect(201);
+    const { body } = await register({ ...person, role: 'manager' });
+    const res = await verify(body.signupId, lastCode('asha@test.com')).expect(201);
     expect(res.body.user.role).toBe('member');
   });
 
   it('refuses a second account with the same email', async () => {
-    await request(app).post('/api/auth/register').send(person);
-    const res = await request(app).post('/api/auth/register').send(person).expect(409);
+    const { email } = await signUp();
+    const res = await register({ ...person, email }).expect(409);
     expect(res.body.error.code).toBe('DUPLICATE');
   });
 
   it('reports every invalid field', async () => {
-    const res = await request(app).post('/api/auth/register').send({ name: 'A', email: 'nope', password: 'short' }).expect(400);
-    expect(res.body.error.details.map((d) => d.field)).toEqual(['name', 'email', 'password']);
+    const res = await register({ name: 'A', email: 'nope', phone: '12', address: '', password: 'short' }).expect(400);
+    expect(res.body.error.details.map((d) => d.field)).toEqual(['name', 'email', 'phone', 'address', 'password']);
   });
 
+  it('says so when the email cannot be sent', async () => {
+    const broken = createApp({ jwtSecret: JWT_SECRET, nodeEnv: 'test', sendCode: () => Promise.reject(new Error('no route')) });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await request(broken).post('/api/auth/register').send(person).expect(502);
+    expect(res.body.error.code).toBe('MAIL_FAILED');
+    quiet.mockRestore();
+  });
+});
+
+describe('signing in', () => {
   it('gives the same answer for a wrong password and an unknown email', async () => {
     const { email } = await signUp();
     const wrong = await request(app).post('/api/auth/login').send({ email, password: 'wrong-pass' }).expect(401);
@@ -80,7 +130,9 @@ describe('app basics', () => {
     expect(broken.body.error.code).toBe('BAD_JSON');
   });
 
-  it('refuses to start with a weak secret', () => {
+  it('refuses to start with a weak secret, or in production without email', () => {
     expect(() => loadEnv({ MONGODB_URI: 'x', JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
+    const live = { MONGODB_URI: 'x', JWT_SECRET, NODE_ENV: 'production' };
+    expect(() => loadEnv(live)).toThrow(/SMTP_URL/);
   });
 });

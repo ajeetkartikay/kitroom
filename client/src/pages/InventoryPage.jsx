@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api/client.js';
+import { Court } from '../components/Court.jsx';
 import { EquipmentFilters } from '../components/EquipmentFilters.jsx';
 import { Dialog, Field, FormError, ListState, Pager, Pegs } from '../components/ui.jsx';
 import { CATEGORIES } from '../lib/categories.js';
@@ -26,6 +27,7 @@ export function InventoryPage() {
           <ul className="rows">
             {items.map((item) => (
               <li key={item.id} className="row row-stock">
+                <Court sport={item.category} className="court-thumb" />
                 <div className="row-main">
                   <h2>{item.name}</h2>
                   <p className="muted">{[item.category, item.location].filter(Boolean).join(', ')}</p>

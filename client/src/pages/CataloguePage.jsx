@@ -2,25 +2,32 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { EquipmentFilters } from '../components/EquipmentFilters.jsx';
+import { Scene } from '../components/Scene.jsx';
 import { Dialog, Field, FormError, ListState, Pager, Pegs } from '../components/ui.jsx';
-import { plural } from '../lib/format.js';
+import { addDays, plural, weekday } from '../lib/format.js';
 import { useAction } from '../lib/useAction.js';
 import { useEquipmentList } from '../lib/useEquipmentList.js';
 
 export function CataloguePage() {
   const { filters, setFilter, query } = useEquipmentList();
   const [selected, setSelected] = useState(null);
+  const [paused, setPaused] = useState(false);
 
   return (
     <>
-      <div className="page-head"><h1>Equipment</h1></div>
+      <div className="page-head">
+        <h1>Equipment</h1>
+        <button type="button" className="btn btn-quiet" onClick={() => setPaused(!paused)}>
+          {paused ? 'Play animations' : 'Pause animations'}
+        </button>
+      </div>
       <EquipmentFilters filters={filters} setFilter={setFilter} />
       <ListState query={query} empty={<p>No equipment matches these filters.</p>}>
         {(items) => (
           <ul className="grid">
-            {items.map((item) => (
+            {items.map((item, i) => (
               <li key={item.id} className="card">
-                <p className="muted">{item.category}</p>
+                <Scene sport={item.category} paused={paused} offset={i * 0.9} />
                 <h2>{item.name}</h2>
                 <Pegs {...item} />
                 <p>
@@ -42,23 +49,25 @@ export function CataloguePage() {
         )}
       </ListState>
       <Pager data={query.data} onPage={(page) => setFilter({ page })} />
-      {selected && <RequestDialog item={selected} onClose={() => setSelected(null)} />}
+      {selected && <RequestDialog paused={paused} item={selected} onClose={() => setSelected(null)} />}
     </>
   );
 }
 
-function RequestDialog({ item, onClose }) {
+function RequestDialog({ item, paused, onClose }) {
   const navigate = useNavigate();
   const maxQty = Math.min(item.maxPerLoan, item.available);
   const [form, setForm] = useState({ qty: 1, days: item.maxDays, purpose: '' });
+  const days = Number(form.days);
+  const daysAllowed = Number.isInteger(days) && days >= 1 && days <= item.maxDays;
   const request = useAction(api.requestLoan, {
-    success: 'Request sent. Collect it once a manager approves.',
+    success: 'Request sent to the managers',
     toastErrors: false,
     onSuccess: () => navigate('/my-loans'),
   });
   const submit = (e) => {
     e.preventDefault();
-    request.mutate({ equipment: item.id, qty: Number(form.qty), days: Number(form.days), purpose: form.purpose });
+    request.mutate({ equipment: item.id, qty: Number(form.qty), days, purpose: form.purpose });
   };
   const bind = (name) => ({
     value: form[name],
@@ -69,12 +78,17 @@ function RequestDialog({ item, onClose }) {
   return (
     <Dialog title={`Request ${item.name}`} onClose={onClose}>
       <form onSubmit={submit}>
+        <Scene sport={item.category} paused={paused} />
         <FormError error={request.error} />
         <div className="field-row">
-          <Field label="How many" type="number" min="1" max={maxQty} required hint={`Up to ${maxQty}`} {...bind('qty')} />
-          <Field label="For how many days" type="number" min="1" max={item.maxDays} required hint={`Up to ${item.maxDays}, from when you collect it`} {...bind('days')} />
+          <Field label="How many" type="number" min="1" max={maxQty} required hint={maxQty === 1 ? 'Only 1 for each member' : `At most ${maxQty}`} {...bind('qty')} />
+          <Field label="For how many days" type="number" min="1" max={item.maxDays} required hint={`At most ${plural(item.maxDays, 'day')}`} {...bind('days')} />
         </div>
         <Field label="What is it for? (optional)" maxLength="200" {...bind('purpose')} />
+        <p>
+          Your request goes to the equipment managers. Collect it once they approve.
+          {daysAllowed && <> If that is today, it is due back <strong>{weekday(addDays(days))}</strong>.</>}
+        </p>
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={request.isPending}>Send request</button>

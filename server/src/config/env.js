@@ -11,6 +11,11 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  SMTP_URL: z.string().optional(),
+  MAIL_FROM: z.string().default('KitRoom <no-reply@kitroom.test>'),
+}).refine((env) => env.NODE_ENV !== 'production' || env.SMTP_URL, {
+  path: ['SMTP_URL'],
+  message: 'SMTP_URL is required in production, or nobody can receive their sign-up code',
 });
 
 // Fail at startup with a readable message instead of failing on the first request.

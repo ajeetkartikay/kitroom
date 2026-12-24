@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { LoanHistory, LoanStatus } from '../components/LoanParts.jsx';
+import { Court } from '../components/Court.jsx';
+import { Contact, LoanHistory, LoanStatus } from '../components/LoanParts.jsx';
 import { ListState, Pager } from '../components/ui.jsx';
 import { plural } from '../lib/format.js';
 import { useAction } from '../lib/useAction.js';
@@ -20,9 +21,14 @@ export function MyLoansPage() {
           <ul className="rows">
             {loans.map((loan) => (
               <li key={loan.id} className="row">
+                <Court sport={loan.equipment.category} className="court-thumb" />
                 <div className="row-main">
                   <h2>{loan.equipment.name}</h2>
                   <p className="muted">{plural(loan.qty, 'unit')} for {plural(loan.days, 'day')}</p>
+                  {/* The last person to act on it, once a manager has. */}
+                  {loan.status !== 'requested' && loan.status !== 'cancelled' && (
+                    <Contact person={loan.history.at(-1).by} label={`Handled by ${loan.history.at(-1).by?.name}. Call`} />
+                  )}
                   <LoanHistory loan={loan} />
                 </div>
                 <LoanStatus loan={loan} />

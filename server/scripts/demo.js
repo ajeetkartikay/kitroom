@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../src/app.js';
 import { connectDb } from '../src/config/db.js';
+import { createMailer } from '../src/services/mailer.js';
 import { DEMO_PASSWORD, seed } from './seedData.js';
 
 console.log('Starting a temporary MongoDB (the first run downloads it)...');
@@ -10,7 +11,7 @@ const mongo = await MongoMemoryServer.create();
 await connectDb(mongo.getUri('kitroom'));
 await seed();
 
-createApp({ jwtSecret: randomBytes(32).toString('hex'), authLimit: 200 }).listen(5000, (err) => {
+createApp({ jwtSecret: randomBytes(32).toString('hex'), authLimit: 200, demo: true, sendCode: createMailer({}) }).listen(5000, (err) => {
   if (err) throw err;
   console.log(`API ready. Manager: manager@kitroom.test  Member: asha@kitroom.test  Password: ${DEMO_PASSWORD}`);
 });

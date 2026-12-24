@@ -11,12 +11,13 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { authRoutes } from './routes/auth.js';
 import { equipmentRoutes } from './routes/equipment.js';
 import { loanRoutes } from './routes/loans.js';
+import { subscribe } from './services/liveUpdates.js';
 import { getStats } from './services/statsService.js';
 
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 
 /** Builds the app without opening a port, so tests can use it directly. */
-export function createApp({ jwtSecret, nodeEnv = 'development', authLimit = 20 }) {
+export function createApp({ jwtSecret, sendCode, nodeEnv = 'development', authLimit = 20, demo = false }) {
   const app = express();
   const production = nodeEnv === 'production';
   const auth = requireAuth(jwtSecret);
@@ -29,12 +30,13 @@ export function createApp({ jwtSecret, nodeEnv = 'development', authLimit = 20 }
 
   app.get('/api/health', (_req, res) => {
     const up = mongoose.connection.readyState === 1;
-    res.status(up ? 200 : 503).json({ status: up ? 'ok' : 'database unavailable' });
+    res.status(up ? 200 : 503).json({ status: up ? 'ok' : 'database unavailable', demo });
   });
-  app.use('/api/auth', authRoutes({ auth, jwtSecret, secureCookie: production, authLimit }));
+  app.use('/api/auth', authRoutes({ auth, jwtSecret, secureCookie: production, authLimit, sendCode, demo }));
   app.use('/api/equipment', auth, equipmentRoutes);
   app.use('/api/loans', auth, loanRoutes);
   app.get('/api/stats', auth, requireRole('manager'), async (_req, res) => res.json(await getStats()));
+  app.get('/api/events', auth, subscribe);
   app.use('/api', notFoundHandler);
 
   // In production one server handles both the API and the built React app.

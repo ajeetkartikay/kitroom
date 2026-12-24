@@ -5,11 +5,16 @@ import { createApp } from '../src/app.js';
 import { connectDb, disconnectDb } from '../src/config/db.js';
 import { Equipment } from '../src/models/Equipment.js';
 import { Loan } from '../src/models/Loan.js';
+import { Signup } from '../src/models/Signup.js';
 import { User } from '../src/models/User.js';
 
 export const JWT_SECRET = 'test-secret-that-is-at-least-32-characters';
 export const PASSWORD = 'password123';
-export const app = createApp({ jwtSecret: JWT_SECRET, nodeEnv: 'test', authLimit: 1000 });
+/** Emails that would have been sent, newest last. */
+export const outbox = [];
+export const sendCode = async (mail) => { outbox.push(mail); };
+export const app = createApp({ jwtSecret: JWT_SECRET, nodeEnv: 'test', authLimit: 1000, sendCode });
+export const lastCode = (email) => outbox.findLast((m) => m.email === email).code;
 
 /** Each test file gets its own real MongoDB, and each test starts with it empty. */
 export function useDatabase() {
@@ -18,7 +23,7 @@ export function useDatabase() {
     mongo = await MongoMemoryServer.create();
     await connectDb(mongo.getUri());
   });
-  beforeEach(() => Promise.all([User.deleteMany(), Equipment.deleteMany(), Loan.deleteMany()]));
+  beforeEach(() => Promise.all([User.deleteMany(), Equipment.deleteMany(), Loan.deleteMany(), Signup.deleteMany()]));
   afterAll(async () => {
     await disconnectDb();
     await mongo?.stop();
@@ -30,7 +35,9 @@ let n = 0;
 export async function signUp(role = 'member') {
   const agent = request.agent(app);
   const email = `user${++n}@test.com`;
-  const res = await agent.post('/api/auth/register').send({ name: `User ${n}`, email, password: PASSWORD });
+  const form = { name: `User ${n}`, email, phone: '9876543210', address: `Room ${n + 100}`, password: PASSWORD };
+  const { body } = await agent.post('/api/auth/register').send(form);
+  const res = await agent.post('/api/auth/verify').send({ signupId: body.signupId, code: lastCode(email) });
   if (role === 'manager') await User.updateOne({ email }, { role });
   return Object.assign(agent, { id: res.body.user.id, email });
 }

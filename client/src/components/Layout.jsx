@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { useLiveUpdates } from '../lib/useLiveUpdates.js';
 
 const LINKS = {
   member: [['/', 'Equipment'], ['/my-loans', 'My loans']],
@@ -10,6 +11,7 @@ const LINKS = {
 export function Layout() {
   const { user, signOut } = useAuth();
   const notify = useToast();
+  useLiveUpdates();
   return (
     <>
       <header className="topbar">

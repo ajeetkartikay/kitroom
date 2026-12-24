@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { validate } from '../middleware/validate.js';
-import { createToken, login, register, SESSION_COOKIE, SESSION_MS } from '../services/authService.js';
+import { createToken, finishSignup, login, SESSION_COOKIE, SESSION_MS, startSignup } from '../services/authService.js';
 import { AppError } from '../utils/errors.js';
-import { loginBody, registerBody } from '../validation/schemas.js';
+import { loginBody, registerBody, verifyBody } from '../validation/schemas.js';
 
-export function authRoutes({ auth, jwtSecret, secureCookie, authLimit }) {
+export function authRoutes({ auth, jwtSecret, secureCookie, authLimit, sendCode, demo }) {
   const router = Router();
   // httpOnly keeps the token away from scripts. SameSite=strict stops other sites from using it.
   const cookie = { httpOnly: true, sameSite: 'strict', secure: secureCookie };
@@ -22,7 +22,19 @@ export function authRoutes({ auth, jwtSecret, secureCookie, authLimit }) {
   });
 
   router.post('/register', limiter, validate({ body: registerBody }), async (req, res) => {
-    const user = await register(req.valid.body);
+    const { signup, code } = await startSignup(req.valid.body, jwtSecret);
+    try {
+      await sendCode({ name: signup.name, email: signup.email, code });
+    } catch (err) {
+      console.error(err);
+      throw new AppError(502, 'MAIL_FAILED', 'We could not send the email. Check the address and try again');
+    }
+    // The demo has no email service, so there the code is shown on screen.
+    res.status(202).json({ signupId: signup.id, email: signup.email, ...(demo && { demoCode: code }) });
+  });
+
+  router.post('/verify', limiter, validate({ body: verifyBody }), async (req, res) => {
+    const user = await finishSignup(req.valid.body, jwtSecret);
     signIn(res, user).status(201).json({ user });
   });
 

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../context/ToastContext.jsx';
+import { refreshAll } from './useLiveUpdates.js';
 
 /**
  * A change on the server. Afterwards every list is fetched again, even on failure, because
@@ -15,6 +16,6 @@ export function useAction(mutationFn, { success, onSuccess, toastErrors = true }
       onSuccess?.(data);
     },
     onError: (err) => toastErrors && notify(err.message, true),
-    onSettled: () => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' }),
+    onSettled: () => refreshAll(queryClient),
   });
 }

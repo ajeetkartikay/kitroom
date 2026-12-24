@@ -1,18 +1,27 @@
 import { createApp } from './app.js';
 import { connectDb, disconnectDb } from './config/db.js';
 import { loadEnv } from './config/env.js';
+import { createMailer } from './services/mailer.js';
 
 try {
   const env = loadEnv();
   await connectDb(env.MONGODB_URI);
-  const app = createApp({ jwtSecret: env.JWT_SECRET, nodeEnv: env.NODE_ENV });
+  const app = createApp({
+    jwtSecret: env.JWT_SECRET,
+    nodeEnv: env.NODE_ENV,
+    sendCode: createMailer({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM }),
+  });
   const server = app.listen(env.PORT, (err) => {
     if (err) throw err;
     console.log(`API ready on http://localhost:${env.PORT}`);
   });
 
   // Finish requests that are in progress before closing the database.
-  const stop = () => server.close(() => disconnectDb().then(() => process.exit(0)));
+  const stop = () => {
+    server.close(() => disconnectDb().then(() => process.exit(0)));
+    // Live update connections never end by themselves, so close whatever is left after 3 seconds.
+    setTimeout(() => server.closeAllConnections(), 3000).unref();
+  };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
 } catch (err) {

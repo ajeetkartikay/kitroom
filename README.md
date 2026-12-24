@@ -17,24 +17,28 @@ npm install
 npm run demo
 ```
 
-Open http://localhost:5173. The first run downloads a temporary MongoDB, so give it a minute. The data is reset each time.
+Open http://localhost:5173 and use the two demo buttons on the sign-in page. The first run downloads a temporary MongoDB, so give it a minute. The data is reset each time.
 
 | Role | Email | Password |
 | --- | --- | --- |
 | Manager | manager@kitroom.test | demo1234 |
 | Member | asha@kitroom.test | demo1234 |
 
-A good first walk-through: sign in as Asha and request a volleyball. Then open a private window, sign in as the manager, issue it, and take it back with one unit damaged.
+**See it live:** put two windows side by side, one of them private. Sign in as the manager in one and as the member in the other. Request a volleyball as the member, and watch it appear on the manager's desk by itself. Issue it, and the member is told at once.
 
 ## Features
 
 **Members**
+- Create an account with a phone number and address, confirmed by a code sent to their email
 - Search and filter equipment, with live stock for each item
 - Request a quantity for a number of days, within each item's limits
 - Follow each loan from request to return, and cancel a request that has not been answered
+- Get told the moment a request is approved or rejected, and see which manager to call
 
 **Managers**
-- Issue or reject requests, oldest first
+- See new requests appear live, then issue or reject them, oldest first
+- See the phone and address of each borrower
+- See the week ahead: what is due back on each day, and what is late
 - Take equipment back and record damaged or lost units, which leave the inventory
 - See what is out, what is overdue and what is borrowed most
 - Add, edit and archive equipment
@@ -44,6 +48,8 @@ A good first walk-through: sign in as Asha and request a volleyball. Then open a
 - A member has at most one open request or loan per item
 - A member with overdue equipment cannot request more
 - The due date is counted from handover, not from the request
+
+Every item has a small animated scene of its sport, played on a court with the real markings. The scenes are SVG drawn in code, with no image or video files. They stop when off screen, when paused, and for people who prefer less motion. Below each scene, a filled dot is one unit on the shelf and an empty dot is one that is out.
 
 | Equipment | Request |
 | --- | --- |
@@ -56,7 +62,7 @@ A good first walk-through: sign in as Asha and request a volleyball. Then open a
 | Part | Used |
 | --- | --- |
 | Frontend | React 19, React Router, TanStack Query, Vite, plain CSS |
-| Backend | Node.js, Express 5, Zod (validation), JSON Web Tokens, bcrypt |
+| Backend | Node.js, Express 5, Server-Sent Events (live updates), Zod (validation), Nodemailer, JSON Web Tokens, bcrypt |
 | Database | MongoDB with Mongoose |
 | Quality | Vitest, Supertest, mongodb-memory-server, ESLint, GitHub Actions |
 
@@ -67,6 +73,7 @@ flowchart LR
   UI[React pages] --> Q[TanStack Query] --> R[Express routes]
   R --> M[Auth, role and validation middleware] --> S[Services: business rules]
   S --> D[(MongoDB)]
+  R -. live updates .-> Q
 ```
 
 ```
@@ -101,13 +108,16 @@ stateDiagram-v2
 - **Taking stock is one atomic update.** Issuing runs `findOneAndUpdate({ available: { $gte: qty } }, { $inc: { available: -qty } })`. A separate read and write would let two managers both see "1 left" and both hand it out.
 - **Each status change includes the old status in its filter.** If two people act on one loan, one succeeds and the other gets a clear 409.
 - **No multi-document transactions.** They need a replica set, and a plain local MongoDB is not one. Instead, writes are ordered so that a crash between them leaves stock too low, never too high. `npm run check-stock` finds any mismatch.
+- **An account exists only after the email is confirmed.** The form is kept in a separate `signups` collection that MongoDB empties by itself after 15 minutes. Codes are stored as a keyed hash, and five wrong tries end a code.
+- **Contact details are shared narrowly.** Managers see a borrower's phone and address. A member sees only the phone of the manager who handled their loan. Tests check this.
+- **Live updates use Server-Sent Events, not WebSockets.** Updates only go from server to browser. The event says only that something changed; each browser then asks the normal API, so permission checks still decide what it sees.
 - **Overdue is calculated, not stored.** There is no scheduled job, and the value cannot go stale.
 - **Sessions use an httpOnly, SameSite=strict cookie.** Page scripts cannot read the token. The user is loaded on every request, so role changes apply at once.
 
 ## Setup with your own MongoDB
 
 1. Install the packages: `npm install`
-2. Copy `server/.env.example` to `server/.env`. Set `MONGODB_URI` (local or Atlas) and `JWT_SECRET`.
+2. Copy `server/.env.example` to `server/.env`. Set `MONGODB_URI` (local or Atlas) and `JWT_SECRET`. Without `SMTP_URL`, sign-up codes are printed in the terminal; with it, they are emailed.
 3. Optional: load sample data with `npm run seed`. It refuses to touch a database that already has data unless you add `-- --reset`, which **deletes everything in it**.
 4. Start both parts: `npm run dev`, then open http://localhost:5173
 
@@ -123,17 +133,19 @@ New accounts are always members. To make someone a manager: `npm run make-manage
 
 ## API
 
-All routes start with `/api`. Everything except `health`, `register`, `login` and `logout` needs a session.
+All routes start with `/api`. Everything except `health`, `register`, `verify`, `login` and `logout` needs a session.
 
 | Method and path | Who | Purpose |
 | --- | --- | --- |
-| POST `/auth/register`, `/auth/login`, `/auth/logout` | Anyone | Accounts and sessions |
+| POST `/auth/register`, then `/auth/verify` | Anyone | Send a code, then create the account |
+| POST `/auth/login`, `/auth/logout` | Anyone | Accounts and sessions |
 | GET `/auth/me` | Signed in | Current user |
 | GET `/equipment?search&category&inStock&page&limit` | Signed in | Browse |
 | POST `/equipment`, PATCH and DELETE `/equipment/:id` | Manager | Manage (DELETE archives) |
 | GET `/loans?view&page&limit` | Signed in | Own loans; managers see all |
 | POST `/loans`, `/loans/:id/cancel` | Member | Request, cancel |
 | POST `/loans/:id/issue`, `/reject`, `/return` | Manager | Handle a loan |
+| GET `/events` | Signed in | Stream of live updates |
 | GET `/stats` | Manager | Numbers for the desk |
 | GET `/health` | Anyone | Is the API and database up |
 
@@ -145,16 +157,18 @@ Every error has the same shape:
 
 ## Testing
 
-There are 33 server tests, which run against a real temporary MongoDB, and 8 client tests. They cover the main workflows, permissions, validation and simultaneous actions.
+There are 40 server tests, which run against a real temporary MongoDB, and 9 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
 
 The first version of the concurrency test had a flaw: it still passed after the stock protection was removed on purpose, because the HTTP test client sent requests one after another. The tests now call the services at the same instant. Each protection (atomic stock update, status filter, putting stock back, unique index) was then removed in turn to confirm that a test fails without it.
 
 ## Known limitations
 
-- No password reset or email reminders, because there is no email service.
+- No password reset, no overdue reminders by email, and no page to edit your own details yet.
+- Phone numbers are checked for format only, not confirmed with a code.
 - A crash exactly between two writes can leave stock too low. `check-stock` reports it but does not repair it.
 - Signing out clears the cookie but does not cancel a copied token, which stays valid for up to 7 days.
 - The sign-in limit is kept in memory, so it resets on restart and is not shared between servers.
+- Live updates reach only browsers connected to the same server. Running several servers would need something shared between them, such as Redis or MongoDB change streams.
 - Units are counted, not tracked one by one, so it cannot say which bat was damaged.
 - Managers cannot borrow with their manager account.
 

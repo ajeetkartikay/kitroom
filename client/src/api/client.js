@@ -29,9 +29,11 @@ export const toQuery = (params) =>
   new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null && v !== false)).toString();
 
 export const api = {
+  health: () => send('GET', '/health'),
   me: () => send('GET', '/auth/me'),
   login: (body) => send('POST', '/auth/login', body),
   register: (body) => send('POST', '/auth/register', body),
+  verify: (body) => send('POST', '/auth/verify', body),
   logout: () => send('POST', '/auth/logout'),
 
   equipment: (params) => send('GET', `/equipment?${toQuery(params)}`),

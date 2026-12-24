@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toQuery } from '../api/client.js';
+import { groupByDueDay } from './dueBoard.js';
 import { dueLabel, plural } from './format.js';
 
 describe('dueLabel', () => {
@@ -12,6 +13,19 @@ describe('dueLabel', () => {
     [new Date(2026, 0, 9, 23, 0), '1 day overdue'],
     [new Date(2026, 0, 7, 12, 0), '3 days overdue'],
   ])('%s is "%s"', (due, label) => expect(dueLabel(due, now)).toBe(label));
+});
+
+it('groupByDueDay sorts loans into late, the next seven days, and later', () => {
+  const now = new Date(2026, 0, 10, 18, 0);
+  const loan = (id, ...due) => ({ id, dueAt: new Date(2026, 0, ...due) });
+  const { late, days, later } = groupByDueDay(
+    [loan('late', 10, 9), loan('tonight', 10, 23), loan('tomorrow', 11, 1), loan('last', 16, 12), loan('far', 17, 1)],
+    now,
+  );
+  const ids = (list) => list.map((l) => l.id);
+  expect(ids(late)).toEqual(['late']);
+  expect(days.map((d) => ids(d.loans))).toEqual([['tonight'], ['tomorrow'], [], [], [], [], ['last']]);
+  expect(ids(later)).toEqual(['far']);
 });
 
 it('plural handles one and many', () => {

@@ -10,11 +10,22 @@ export const idParams = z.object({ id: z.string().regex(/^[0-9a-f]{24}$/i, 'Inva
 export const registerBody = z.object({
   name: z.string().trim().min(2, 'Enter your name').max(60),
   email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email')),
+  // Spaces, dashes and brackets are fine to type, but are not stored.
+  phone: z
+    .string()
+    .transform((v) => v.replace(/[\s()-]/g, ''))
+    .pipe(z.string().regex(/^\+?\d{10,15}$/, 'Enter a valid phone number')),
+  address: z.string().trim().min(5, 'Enter your hostel and room, or your address').max(160),
   // bcrypt only reads the first 72 bytes, so longer passwords are refused, not silently cut.
   password: z
     .string()
     .min(8, 'Use at least 8 characters')
     .refine((v) => Buffer.byteLength(v) <= 72, 'Use at most 72 bytes'),
+});
+
+export const verifyBody = z.object({
+  signupId: idParams.shape.id,
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6 digits from the email'),
 });
 
 export const loginBody = z.object({

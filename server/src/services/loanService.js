@@ -15,9 +15,9 @@ import { paginate } from '../utils/paginate.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const POPULATE = [
-  { path: 'borrower', select: 'name email role' },
+  { path: 'borrower', select: 'name email phone address' },
   { path: 'equipment', select: 'name category location archived' },
-  { path: 'history.by', select: 'name' },
+  { path: 'history.by', select: 'name phone' },
 ];
 
 const overdueFilter = () => ({ status: 'issued', dueAt: { $lt: new Date() } });

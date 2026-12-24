@@ -26,12 +26,13 @@ const ITEMS = [
 export async function seed() {
   await Promise.all([User.deleteMany(), Equipment.deleteMany(), Loan.deleteMany()]);
 
+  // These phone numbers are from a range reserved for fiction, so nobody real gets called.
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const [manager, asha, rohan, meera] = await User.create([
-    { name: 'Kit Manager', email: 'manager@kitroom.test', passwordHash, role: 'manager' },
-    { name: 'Asha Nair', email: 'asha@kitroom.test', passwordHash },
-    { name: 'Rohan Das', email: 'rohan@kitroom.test', passwordHash },
-    { name: 'Meera Iyer', email: 'meera@kitroom.test', passwordHash },
+    { name: 'Kit Manager', email: 'manager@kitroom.test', phone: '+12025550100', address: 'Equipment room, sports block', passwordHash, role: 'manager' },
+    { name: 'Asha Nair', email: 'asha@kitroom.test', phone: '+12025550101', address: 'Hostel A, room 112', passwordHash },
+    { name: 'Rohan Das', email: 'rohan@kitroom.test', phone: '+12025550102', address: 'Hostel B, room 204', passwordHash },
+    { name: 'Meera Iyer', email: 'meera@kitroom.test', phone: '+12025550103', address: 'Hostel A, room 305', passwordHash },
   ]);
 
   const items = await Equipment.create(

@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client.js';
-import { LoanHistory, LoanStatus } from '../components/LoanParts.jsx';
+import { Court } from '../components/Court.jsx';
+import { DueBoard } from '../components/DueBoard.jsx';
+import { Contact, LoanHistory, LoanStatus } from '../components/LoanParts.jsx';
 import { Dialog, Field, FormError, ListState, Pager } from '../components/ui.jsx';
 import { plural } from '../lib/format.js';
 import { useAction } from '../lib/useAction.js';
@@ -17,13 +19,11 @@ export function DeskPage() {
   const [{ view, page }, setView] = useState({ view: 'requested', page: 1 });
   const [closing, setClosing] = useState(null); // { loan, action: 'reject' | 'return' }
 
-  // The desk stays open during practice, so it refreshes itself.
-  const stats = useQuery({ queryKey: ['stats'], queryFn: api.stats, refetchInterval: 30_000 });
-  const loans = useQuery({
-    queryKey: ['loans', view, page],
-    queryFn: () => api.loans({ view, page }),
-    refetchInterval: 30_000,
-  });
+  // Live updates cover changes. The timer is for time itself: a loan becomes overdue silently.
+  const refetchInterval = 60_000;
+  const stats = useQuery({ queryKey: ['stats'], queryFn: api.stats, refetchInterval });
+  const loans = useQuery({ queryKey: ['loans', view, page], queryFn: () => api.loans({ view, page }), refetchInterval });
+  const out = useQuery({ queryKey: ['loans', 'board'], queryFn: () => api.loans({ view: 'issued', limit: 100 }), refetchInterval });
   const issue = useAction((id) => api.loanAction(id, 'issue'), { success: 'Issued. The due date starts from now.' });
   const s = stats.data;
 
@@ -33,13 +33,16 @@ export function DeskPage() {
         <h1>Desk</h1>
         {s && <p>{s.units.out} of {plural(s.units.total, 'unit')} out</p>}
       </div>
+      {out.data?.items.length > 0 && (
+        <DueBoard loans={out.data.items} onPick={(loan) => setClosing({ loan, action: 'return' })} />
+      )}
       <div className="desk">
         <section aria-label="Loans">
           <div className="views">
             {VIEWS.map((v) => (
               <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView({ view: v.id, page: 1 })}>
                 {v.label}
-                {s?.[v.id] > 0 && <span className={`count count-${v.id}`}>{s[v.id]}</span>}
+                {s?.[v.id] > 0 && <span key={s[v.id]} className={`count count-${v.id}`}>{s[v.id]}</span>}
               </button>
             ))}
           </div>
@@ -48,12 +51,14 @@ export function DeskPage() {
               <ul className="rows">
                 {items.map((loan) => (
                   <li key={loan.id} className="row">
+                    <Court sport={loan.equipment.category} className="court-thumb" />
                     <div className="row-main">
                       <h2>{loan.qty} × {loan.equipment.name}</h2>
                       <p>
                         {loan.borrower?.name ?? 'Removed account'}
                         <span className="muted">, {plural(loan.days, 'day')}{loan.purpose && `, ${loan.purpose}`}</span>
                       </p>
+                      <Contact person={loan.borrower} label="Call" />
                       <LoanHistory loan={loan} />
                     </div>
                     <LoanStatus loan={loan} />
