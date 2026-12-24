@@ -20,7 +20,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const overdueFilter = () => ({ status: 'issued', dueAt: { $lt: new Date() } });
 
-export async function listLoans(user, { view, page, limit }) {
+/** Which loans a view shows, and in what order. The list and the export share it, so they match. */
+function loansInView(user, view) {
   const filter = {};
   if (view === 'overdue') Object.assign(filter, overdueFilter());
   else if (view === 'waitlist') filter.status = { $in: ['held', 'waiting'] };
@@ -35,8 +36,40 @@ export async function listLoans(user, { view, page, limit }) {
     : view === 'waitlist' ? { status: 1, createdAt: 1, _id: 1 } // held before waiting
     : view === 'issued' || view === 'overdue' ? { dueAt: 1, _id: 1 }
     : { updatedAt: -1, _id: -1 };
+  return { filter, sort };
+}
+
+export async function listLoans(user, { view, page, limit }) {
+  const { filter, sort } = loansInView(user, view);
   const result = await paginate(Loan, filter, { page, limit, sort, populate: POPULATE });
   return { ...result, items: await Promise.all(result.items.map(withPosition)) };
+}
+
+const EXPORT_HEADER = [
+  'Borrower name', 'Email', 'Item', 'Quantity', 'Status',
+  'Requested date (IST)', 'Due date (IST)', 'Returned date (IST)',
+];
+// The Swedish format is year-month-day, which spreadsheets read and sort correctly.
+const istFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' });
+const istDate = (date) => (date ? istFormat.format(date) : '');
+
+/** Every loan in a view, not one page, as rows for a spreadsheet. The first row is the header. */
+export async function exportLoans(user, { view }) {
+  const { filter, sort } = loansInView(user, view);
+  const loans = await Loan.find(filter).sort(sort).populate([
+    { path: 'borrower', select: 'name email' },
+    { path: 'equipment', select: 'name' },
+  ]);
+  return [EXPORT_HEADER, ...loans.map((loan) => [
+    loan.borrower?.name ?? 'Removed account',
+    loan.borrower?.email,
+    loan.equipment?.name,
+    loan.qty,
+    loan.status,
+    istDate(loan.createdAt),
+    istDate(loan.dueAt),
+    istDate(loan.history.find((h) => h.status === 'returned')?.at),
+  ])];
 }
 
 /** Adds the place in line to a waiting loan. It is counted when asked, so it is never out of date. */

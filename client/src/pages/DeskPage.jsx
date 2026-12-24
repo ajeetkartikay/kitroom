@@ -5,6 +5,7 @@ import { Court } from '../components/Court.jsx';
 import { DueBoard } from '../components/DueBoard.jsx';
 import { Contact, LoanHistory, LoanStatus } from '../components/LoanParts.jsx';
 import { Count, Dialog, Field, FormError, ListState, Pager, Rows, Stepper } from '../components/ui.jsx';
+import { saveFile } from '../lib/download.js';
 import { plural } from '../lib/format.js';
 import { useAction } from '../lib/useAction.js';
 
@@ -26,11 +27,15 @@ export function DeskPage() {
   const loans = useQuery({ queryKey: ['loans', view, page], queryFn: () => api.loans({ view, page }), refetchInterval });
   const out = useQuery({ queryKey: ['loans', 'board'], queryFn: () => api.loans({ view: 'issued', limit: 100 }), refetchInterval });
   const issue = useAction((id) => api.loanAction(id, 'issue'), { success: 'Issued. The due date starts from now.' });
+  const download = useAction(async (tab) => saveFile(await api.exportLoans(tab), `loans-${tab}.csv`));
   const s = stats.data;
 
   return (
     <>
-      <div className="page-head"><h1>Desk</h1></div>
+      <div className="page-head">
+        <h1>Desk</h1>
+        <button type="button" className="btn" disabled={download.isPending || !loans.data?.total} aria-busy={download.isPending} onClick={() => download.mutate(view)}>Download CSV</button>
+      </div>
       {s && <StockBar units={s.units} />}
       {out.data?.items.length > 0 && (
         <DueBoard loans={out.data.items} onPick={(loan) => setClosing({ loan, action: 'return' })} />

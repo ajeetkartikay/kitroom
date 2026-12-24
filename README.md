@@ -46,6 +46,7 @@ Open http://localhost:5173 and use the two demo buttons on the sign-in page. The
 - See the week ahead: what is due back on each day, and what is late
 - Take equipment back and record damaged or lost units, which leave the inventory
 - See what is out, what is overdue and what is borrowed most
+- Download all the loans in a desk tab as a CSV file, with dates in Indian time
 - Add, edit and archive equipment
 
 **Rules the server enforces**
@@ -169,6 +170,7 @@ All routes start with `/api`. Everything except `health`, `register`, `verify`, 
 | GET `/equipment?search&category&inStock&page&limit` | Signed in | Browse |
 | POST `/equipment`, PATCH and DELETE `/equipment/:id` | Manager | Manage (DELETE archives) |
 | GET `/loans?view&page&limit` | Signed in | Own loans; managers see all |
+| GET `/loans/export?view` | Manager | Every loan in a view, as a CSV file |
 | POST `/loans`, `/loans/:id/cancel` | Member | Request, cancel |
 | POST `/loans/:id/issue`, `/reject`, `/return` | Manager | Handle a loan |
 | GET `/people/applicants`, POST `/people/:id/approve`, `/decline` | Manager | Manager applications |
@@ -185,7 +187,7 @@ Every error has the same shape:
 
 ## Testing
 
-There are 54 server tests, which run against a real temporary MongoDB, and 34 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
+There are 70 server tests, which run against a real temporary MongoDB, and 34 client tests. They cover the main workflows, permissions, validation, live updates and simultaneous actions.
 
 The first version of the concurrency test had a flaw: it still passed after the stock protection was removed on purpose, because the HTTP test client sent requests one after another. The tests now call the services at the same instant. Each protection (atomic stock update, status filter, putting stock back, unique index, and putting stock back in the waitlist) was then removed in turn to confirm that a test fails without it.
 

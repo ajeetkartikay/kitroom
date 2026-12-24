@@ -7,7 +7,8 @@ export class ApiError extends Error {
   }
 }
 
-async function send(method, path, body) {
+/** Makes the call and turns every failure into an ApiError. The caller reads the answer. */
+async function call(method, path, body) {
   let res;
   try {
     res = await fetch(`/api${path}`, {
@@ -18,10 +19,15 @@ async function send(method, path, body) {
   } catch {
     throw new ApiError(0, { message: 'Cannot reach the server. Check your connection.' });
   }
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error);
-  return data;
+  if (!res.ok) throw new ApiError(res.status, (await readJson(res)).error);
+  return res;
+}
+
+const readJson = (res) => res.json().catch(() => ({}));
+
+async function send(method, path, body) {
+  const res = await call(method, path, body);
+  return res.status === 204 ? null : readJson(res);
 }
 
 /** Builds a query string and leaves out empty values. */
@@ -42,6 +48,7 @@ export const api = {
   archiveEquipment: (id) => send('DELETE', `/equipment/${id}`),
 
   loans: (params) => send('GET', `/loans?${toQuery(params)}`),
+  exportLoans: async (view) => (await call('GET', `/loans/export?${toQuery({ view })}`)).blob(),
   requestLoan: (body) => send('POST', '/loans', body),
   loanAction: (id, action, body = {}) => send('POST', `/loans/${id}/${action}`, body),
 

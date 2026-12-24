@@ -4,7 +4,8 @@ import { validate } from '../middleware/validate.js';
 import { record } from '../services/activityService.js';
 import { announce } from '../services/liveUpdates.js';
 import * as loans from '../services/loanService.js';
-import { createLoanBody, idParams, loanQuery, noteBody, returnBody } from '../validation/schemas.js';
+import { toCsv } from '../utils/csv.js';
+import { createLoanBody, idParams, loanExportQuery, loanQuery, noteBody, returnBody } from '../validation/schemas.js';
 
 export const loanRoutes = Router();
 const manager = requireRole('manager');
@@ -15,7 +16,13 @@ loanRoutes.get('/', validate({ query: loanQuery }), async (req, res) => {
   res.json(await loans.listLoans(req.user, req.valid.query));
 });
 
-loanRoutes.post('/', member, validate({ body: createLoanBody }), async (req, res) => {
+loanRoutes.get('/export', manager, validate({ query: loanExportQuery }), async (req, res) => {
+  const csv = toCsv(await loans.exportLoans(req.user, req.valid.query));
+  // The file has names and emails in it, so no browser or proxy should keep a copy.
+  res.set('Cache-Control', 'no-store').attachment(`loans-${req.valid.query.view ?? 'all'}.csv`).send(csv);
+});
+
+loanRoutes.post('/', member,validate({ body: createLoanBody }), async (req, res) => {
   const loan = await loans.requestLoan(req.user, req.valid.body);
   const summary = `${req.user.name} ${loan.status === 'requested' ? 'asked for' : 'joined the waitlist for'} ${what(loan)}`;
   await record({ action: 'loan.requested', by: req.user._id, summary });
