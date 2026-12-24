@@ -1,0 +1,32 @@
+{
+  "name": "kitroom",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sports equipment lending for college clubs (MERN)",
+  "type": "module",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c green,blue \"npm run dev -w server\" \"npm run dev -w client\"",
+    "demo": "concurrently -k -n api,web -c green,blue \"npm run demo -w server\" \"npm run dev -w client\"",
+    "seed": "npm run seed -w server --",
+    "make-manager": "npm run make-manager -w server --",
+    "check-stock": "npm run check-stock -w server --",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "npm run test -w server && npm run test -w client",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1"
+  }
+}

@@ -1,0 +1,85 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../api/client.js';
+import { EquipmentFilters } from '../components/EquipmentFilters.jsx';
+import { Dialog, Field, FormError, ListState, Pager, Pegs } from '../components/ui.jsx';
+import { plural } from '../lib/format.js';
+import { useAction } from '../lib/useAction.js';
+import { useEquipmentList } from '../lib/useEquipmentList.js';
+
+export function CataloguePage() {
+  const { filters, setFilter, query } = useEquipmentList();
+  const [selected, setSelected] = useState(null);
+
+  return (
+    <>
+      <div className="page-head"><h1>Equipment</h1></div>
+      <EquipmentFilters filters={filters} setFilter={setFilter} />
+      <ListState query={query} empty={<p>No equipment matches these filters.</p>}>
+        {(items) => (
+          <ul className="grid">
+            {items.map((item) => (
+              <li key={item.id} className="card">
+                <p className="muted">{item.category}</p>
+                <h2>{item.name}</h2>
+                <Pegs {...item} />
+                <p>
+                  <strong>{item.available}</strong> of {item.total} on the shelf
+                  {item.location && <span className="muted card-place">{item.location}</span>}
+                </p>
+                <div className="card-foot">
+                  <span className="muted">Up to {item.maxPerLoan}, for {plural(item.maxDays, 'day')}</span>
+                  <button
+                    type="button" className="btn btn-primary" disabled={!item.available}
+                    aria-label={`Request ${item.name}`} onClick={() => setSelected(item)}
+                  >
+                    {item.available ? 'Request' : 'All out'}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+      <Pager data={query.data} onPage={(page) => setFilter({ page })} />
+      {selected && <RequestDialog item={selected} onClose={() => setSelected(null)} />}
+    </>
+  );
+}
+
+function RequestDialog({ item, onClose }) {
+  const navigate = useNavigate();
+  const maxQty = Math.min(item.maxPerLoan, item.available);
+  const [form, setForm] = useState({ qty: 1, days: item.maxDays, purpose: '' });
+  const request = useAction(api.requestLoan, {
+    success: 'Request sent. Collect it once a manager approves.',
+    toastErrors: false,
+    onSuccess: () => navigate('/my-loans'),
+  });
+  const submit = (e) => {
+    e.preventDefault();
+    request.mutate({ equipment: item.id, qty: Number(form.qty), days: Number(form.days), purpose: form.purpose });
+  };
+  const bind = (name) => ({
+    value: form[name],
+    onChange: (e) => setForm({ ...form, [name]: e.target.value }),
+    error: request.error?.fields?.[name],
+  });
+
+  return (
+    <Dialog title={`Request ${item.name}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <FormError error={request.error} />
+        <div className="field-row">
+          <Field label="How many" type="number" min="1" max={maxQty} required hint={`Up to ${maxQty}`} {...bind('qty')} />
+          <Field label="For how many days" type="number" min="1" max={item.maxDays} required hint={`Up to ${item.maxDays}, from when you collect it`} {...bind('days')} />
+        </div>
+        <Field label="What is it for? (optional)" maxLength="200" {...bind('purpose')} />
+        <div className="actions">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={request.isPending}>Send request</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

@@ -1,0 +1,38 @@
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { validate } from '../middleware/validate.js';
+import { createToken, login, register, SESSION_COOKIE, SESSION_MS } from '../services/authService.js';
+import { AppError } from '../utils/errors.js';
+import { loginBody, registerBody } from '../validation/schemas.js';
+
+export function authRoutes({ auth, jwtSecret, secureCookie, authLimit }) {
+  const router = Router();
+  // httpOnly keeps the token away from scripts. SameSite=strict stops other sites from using it.
+  const cookie = { httpOnly: true, sameSite: 'strict', secure: secureCookie };
+  const signIn = (res, user) =>
+    res.cookie(SESSION_COOKIE, createToken(user, jwtSecret), { ...cookie, maxAge: SESSION_MS });
+
+  const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: authLimit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, _res, next) =>
+      next(new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many attempts. Try again in a few minutes')),
+  });
+
+  router.post('/register', limiter, validate({ body: registerBody }), async (req, res) => {
+    const user = await register(req.valid.body);
+    signIn(res, user).status(201).json({ user });
+  });
+
+  router.post('/login', limiter, validate({ body: loginBody }), async (req, res) => {
+    const user = await login(req.valid.body);
+    signIn(res, user).json({ user });
+  });
+
+  router.post('/logout', (_req, res) => res.clearCookie(SESSION_COOKIE, cookie).status(204).end());
+  router.get('/me', auth, (req, res) => res.json({ user: req.user }));
+
+  return router;
+}
