@@ -6,10 +6,14 @@ import { startSweeper } from './services/waitlistService.js';
 
 try {
   const env = loadEnv();
-  await connectDb(env.MONGODB_URI);
+  // The demo starts fresh every time. It always uses its own database, so it can never erase real data.
+  await connectDb(env.MONGODB_URI, env.DEMO_MODE ? 'kitroom-demo' : undefined);
+  if (env.DEMO_MODE) await (await import('../scripts/seedData.js')).seed();
   const app = createApp({
     jwtSecret: env.JWT_SECRET,
     nodeEnv: env.NODE_ENV,
+    demo: env.DEMO_MODE,
+    ...(env.DEMO_MODE && { authLimit: 200 }), // many people share the demo accounts
     sendCode: createMailer({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM }),
   });
   const stopSweeper = startSweeper();

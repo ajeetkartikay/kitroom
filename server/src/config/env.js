@@ -14,7 +14,9 @@ const schema = z.object({
   SMTP_URL: z.string().optional(),
   HOLD_HOURS: z.coerce.number().positive().max(24 * 14).default(24),
   MAIL_FROM: z.string().default('KitRoom <no-reply@kitroom.test>'),
-}).refine((env) => env.NODE_ENV !== 'production' || env.SMTP_URL, {
+  // A public try-out: sample data, demo buttons, and sign-up codes on screen instead of by email.
+  DEMO_MODE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+}).refine((env) => env.NODE_ENV !== 'production' || env.DEMO_MODE || env.SMTP_URL, {
   path: ['SMTP_URL'],
   message: 'SMTP_URL is required in production, or nobody can receive their sign-up code',
 });

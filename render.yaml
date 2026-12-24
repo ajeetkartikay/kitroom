@@ -1,0 +1,22 @@
+# Hosts the public demo on Render: New > Blueprint, then choose this repository.
+# Render asks for MONGODB_URI. An empty, free MongoDB Atlas cluster is enough.
+services:
+  - type: web
+    name: kitroom
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false

@@ -1,9 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Field, FormError } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useDemo } from '../lib/useDemo.js';
 import { AuthPage } from './AuthPage.jsx';
 
 const DEMO_PASSWORD = 'demo1234';
@@ -16,8 +17,7 @@ export function LoginPage() {
   const { signIn } = useAuth();
   const [form, setForm] = useState({ email: '', password: '' });
   const { mutate, isPending, error } = useMutation({ mutationFn: api.login, onSuccess: signIn });
-  // Only true when the server was started with `npm run demo`.
-  const { data: health } = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: Infinity });
+  const demo = useDemo();
   const bind = (name) => ({
     value: form[name],
     onChange: (e) => setForm({ ...form, [name]: e.target.value }),
@@ -33,7 +33,7 @@ export function LoginPage() {
         <Field label="Email" type="email" autoComplete="email" {...bind('email')} />
         <Field label="Password" type="password" autoComplete="current-password" {...bind('password')} />
         <button className="btn btn-primary btn-wide" disabled={isPending} aria-busy={isPending}>Sign in</button>
-        {health?.demo && (
+        {demo && (
           <div className="demo">
             <p>Demo accounts</p>
             {DEMO_USERS.map(([role, email]) => (

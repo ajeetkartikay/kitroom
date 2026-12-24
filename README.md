@@ -158,6 +158,12 @@ New accounts are always members. To make someone a manager: `npm run make-manage
 | `npm start` | Runs the API. With `NODE_ENV=production` it also serves the built frontend |
 | `npm run check-stock` | Compares stock counts with the loans |
 
+### Put a demo online
+
+`render.yaml` describes a free demo on [Render](https://render.com). Choose **New > Blueprint**, pick this repository, and paste the address of a MongoDB Atlas cluster when asked for `MONGODB_URI`.
+
+It runs with `DEMO_MODE=true`: the sample data is loaded again at every start, and sign-up codes appear on the screen because Render's free plan cannot send email. The demo always uses a database called `kitroom-demo`, so it cannot erase real data. For real use, leave `DEMO_MODE` out and set `SMTP_URL`.
+
 ## API
 
 All routes start with `/api`. Everything except `health`, `register`, `verify`, `login` and `logout` needs a session.

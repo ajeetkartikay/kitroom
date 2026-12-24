@@ -135,5 +135,7 @@ describe('app basics', () => {
     expect(() => loadEnv({ MONGODB_URI: 'x', JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
     const live = { MONGODB_URI: 'x', JWT_SECRET, NODE_ENV: 'production' };
     expect(() => loadEnv(live)).toThrow(/SMTP_URL/);
+    expect(loadEnv({ ...live, DEMO_MODE: 'true' }).DEMO_MODE).toBe(true); // the demo shows codes on screen
+    expect(loadEnv({ ...live, SMTP_URL: 'smtp://x' }).DEMO_MODE).toBe(false);
   });
 });

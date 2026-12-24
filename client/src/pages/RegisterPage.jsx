@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Field, FormError } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useDemo } from '../lib/useDemo.js';
 import { AuthPage } from './AuthPage.jsx';
 
 const EMPTY = { as: 'member', name: '', email: '', phone: '', address: '', password: '', rollNumber: '', staffId: '', position: '' };
@@ -31,6 +32,7 @@ export function RegisterPage() {
 }
 
 function DetailsForm({ form, setForm, register }) {
+  const demo = useDemo();
   const bind = (name) => ({
     value: form[name],
     onChange: (e) => setForm({ ...form, [name]: e.target.value }),
@@ -41,6 +43,7 @@ function DetailsForm({ form, setForm, register }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); register.mutate(form); }}>
       <h1>Create an account</h1>
+      {demo && <p className="note">This is a shared demo, reset at every start. Please make up the details; no email is sent.</p>}
       <FormError error={register.error} />
       <fieldset className="choice">
         <legend>I want to</legend>
